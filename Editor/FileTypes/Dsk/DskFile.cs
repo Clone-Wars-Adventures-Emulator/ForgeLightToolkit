@@ -1,13 +1,13 @@
-using ForgeLightToolkit.Editor.XmlData;
+using ForgeLightToolkit.Runtime;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Unity.Mathematics;
-using UnityEditor;
 using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.FileTypes.Dsk {
     public class DskFile : ScriptableObject {
+        public const string SkeletonGoSubAssetName = "SkeletonGo";
+        public const string SkeletonMbSubAssetName = "SkeletonMb";
         public List<SkeletonNode> boneNodes = new();
         public List<Matrix4x4> boneLocalTransforms = new();
 
@@ -112,32 +112,41 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dsk {
                 }
             }
 
-            GameObject recurse(GameObject parent, MemTree node) {
+            GameObject recurse(GameObject parent, MemTree node, Dictionary<string, Transform> boneByName) {
                 var go = new GameObject($"{node.node.name}");
                 if (parent != null) {
                     go.transform.SetParent(parent.transform, false);
                 }
 
-                var localMat = boneLocalTransforms[node.idx];
-                // negate the x position, seems to be an engine difference (but oddly, we dont need to negate anything else...???)
-                var position = localMat.GetPosition();
-                position.x = -position.x;
-                // handle difference between ForgeLight (YXZ / HPR) and Unity (ZXY / RPH) by abusing the com.unity.mathematics package
-                var rotEulerDeg = (Vector3) math.degrees(math.EulerYXZ(localMat.rotation));
-                // we also need to negate the x here for some reason...
-                rotEulerDeg.x = -rotEulerDeg.x;
-                var rotation = Quaternion.Euler(rotEulerDeg);
+                if (boneByName.ContainsKey(node.node.name)) {
+                    Debug.LogError($"{name} contains 2 or more bones named {node.node.name}");
+                    return null;
+                }
+                boneByName.Add(node.node.name, go.transform);
+
+                var (position, rotation, scale) = AxisConversion.Components(boneLocalTransforms[node.idx]);
                 go.transform.SetLocalPositionAndRotation(position, rotation);
-                go.transform.localScale = localMat.lossyScale;
+                go.transform.localScale = scale;
 
                 foreach (var child in node.children) {
-                    recurse(go, child);
+                    recurse(go, child, boneByName);
                 }
 
                 return go;
             }
 
-            return recurse(null, root);
+            Dictionary<string, Transform> boneByName = new();
+            var rootGo = recurse(null, root, boneByName);
+
+            Transform[] bones = new Transform[boneNodes.Count];
+            for (int i = 0; i < boneNodes.Count; i++) {
+                bones[i] = boneByName[boneNodes[i].name];
+            }
+
+            var ske = rootGo.AddComponent<ForgeLightSkeleton>();
+            ske.bones = bones;
+
+            return rootGo;
         }
 
         private class MemTree {

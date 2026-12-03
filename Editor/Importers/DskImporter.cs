@@ -23,9 +23,9 @@ namespace ForgeLightToolkit.Editor.Importers {
             }
 
             var skeleton = dskFile.CreateSkeletonObjects();
-            ctx.AddObjectToAsset("Skeleton", skeleton);
+            ctx.AddObjectToAsset(DskFile.SkeletonGoSubAssetName, skeleton);
 
-            var masks = BoneMasks.Instance.CreateAnyMasks(dskFile.name, skeleton);
+            var masks = BoneMasks.Instance.CreateAnyMasks(dskFile.name, skeleton.gameObject);
             foreach (var (name, mask) in masks) {
                 ctx.AddObjectToAsset(name, mask);
             }

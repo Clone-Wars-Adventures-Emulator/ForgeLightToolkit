@@ -4,6 +4,7 @@ using ForgeLightToolkit.Editor.FileTypes.Agr;
 using ForgeLightToolkit.Editor.FileTypes.Cdt;
 using ForgeLightToolkit.Editor.FileTypes.Dma;
 using ForgeLightToolkit.Editor.FileTypes.Dme;
+using ForgeLightToolkit.Editor.FileTypes.Dsk;
 using ForgeLightToolkit.Editor.FileTypes.Gck2;
 using ForgeLightToolkit.Editor.FileTypes.Gcnk;
 using ForgeLightToolkit.Editor.FileTypes.Gzne;
@@ -562,6 +563,18 @@ namespace ForgeLightToolkit.Editor {
                 dmaFile = dmeFile.DmaFile;
             }
 
+            DskFile dsk = null;
+            string dskPath = null;
+            if (!string.IsNullOrEmpty(adrFile.skeletonFileName)) {
+                // TODO: find it via the Asset DB later
+                var dskFilePath = Path.Combine($"{assetsPath}/Skeletons", adrFile.skeletonFileName);
+                var dskFile = AssetDatabase.LoadAssetAtPath<DskFile>(dskFilePath);
+                if (dskFile != null) {
+                    dskPath = dskFilePath;
+                    dsk = dskFile;
+                }
+            }
+
             var runtimeObject = new GameObject(adrFileName.Split(".")[0]) {
                 transform = {
                     parent = parentObject == null ? null : parentObject.transform,
@@ -579,29 +592,70 @@ namespace ForgeLightToolkit.Editor {
                 AddColliderToObject(runtimeObject, adrFile.collisionFile);
             }
 
-            // TODO: this will all need to be moved to a universal location for ADR importing n stuff
-            foreach (var submesh in dmeFile.submeshes) {
-                var meshObject = new GameObject(submesh.mesh.name) {
-                    transform = {
-                        parent = runtimeObject.transform,
-                        localPosition = Vector3.zero,
-                        localScale = Vector3.one,
-                        localRotation = Quaternion.identity
+            if (dsk != null) {
+                var all = AssetDatabase.LoadAllAssetsAtPath(dskPath);
+                var ske = all.FirstOrDefault(o => o is ForgeLightSkeleton);
+                if (ske == null) {
+                    Debug.LogError($"Did not find skeleton sub asset at {dskPath}");
+                    return;
+                }
+                var flSke = Instantiate((ForgeLightSkeleton) ske);
+                if (flSke == null || flSke.gameObject == null || flSke.gameObject.name == null) {
+                    Debug.LogError($"Invalid Skeleton: {dskPath} for adr {adrFilePath}");
+                    return;
+                }
+                flSke.gameObject.name = flSke.gameObject.name.Replace("(Clone)", ""); 
+                flSke.transform.SetParent(runtimeObject.transform, false);
+
+                // TODO: need to put the skeleton on the skeleton
+                foreach (var submesh in dmeFile.submeshes) {
+                    var obj = new GameObject(submesh.mesh.name) {
+                        transform = {
+                            parent = runtimeObject.transform,
+                            localPosition = Vector3.zero,
+                            localScale = Vector3.one,
+                            localRotation = Quaternion.identity
+                        }
+                    };
+
+                    var skinedRender = obj.AddComponent<SkinnedMeshRenderer>();
+                    skinedRender.sharedMesh = submesh.mesh;
+
+                    var matIdx = dmeFile.MeshEntries[submesh.meshEntryIdx].MaterialIndex;
+                    if (dmaFile.MaterialEntries[matIdx].Name.Contains("NoShadow")) {
+                        skinedRender.shadowCastingMode = ShadowCastingMode.Off;
                     }
-                };
+                    skinedRender.sharedMaterial = dmaFile.materials[matIdx];
 
-                var objectMeshFilter = meshObject.AddComponent<MeshFilter>();
-                objectMeshFilter.sharedMesh = submesh.mesh;
-                var objectMeshRenderer = meshObject.AddComponent<MeshRenderer>();
-
-                var matIdx = dmeFile.MeshEntries[submesh.meshEntryIdx].MaterialIndex;
-                if (dmaFile.MaterialEntries[matIdx].Name.Contains("NoShadow")) {
-                    objectMeshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                    skinedRender.rootBone = flSke.bones[0];
+                    skinedRender.bones = flSke.bones;
                 }
 
-                // Note: Switching from .material to .sharedMaterial because of the following error log
-                // Instantiating material due to calling renderer.material during edit mode. This will leak materials into the scene. You most likely want to use renderer.sharedMaterial instead.
-                objectMeshRenderer.sharedMaterial = dmaFile.materials[matIdx];
+            } else {
+                // TODO: this will all need to be moved to a universal location for ADR importing n stuff
+                foreach (var submesh in dmeFile.submeshes) {
+                    var meshObject = new GameObject(submesh.mesh.name) {
+                        transform = {
+                            parent = runtimeObject.transform,
+                            localPosition = Vector3.zero,
+                            localScale = Vector3.one,
+                            localRotation = Quaternion.identity
+                        }
+                    };
+
+                    var objectMeshFilter = meshObject.AddComponent<MeshFilter>();
+                    objectMeshFilter.sharedMesh = submesh.mesh;
+                    var objectMeshRenderer = meshObject.AddComponent<MeshRenderer>();
+
+                    var matIdx = dmeFile.MeshEntries[submesh.meshEntryIdx].MaterialIndex;
+                    if (dmaFile.MaterialEntries[matIdx].Name.Contains("NoShadow")) {
+                        objectMeshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                    }
+
+                    // Note: Switching from .material to .sharedMaterial because of the following error log
+                    // Instantiating material due to calling renderer.material during edit mode. This will leak materials into the scene. You most likely want to use renderer.sharedMaterial instead.
+                    objectMeshRenderer.sharedMaterial = dmaFile.materials[matIdx];
+                }
             }
 
             // Apply the extensions to the adr instance

@@ -23,8 +23,9 @@ namespace ForgeLightToolkit.Editor.FileTypes.Cdt {
 
         public bool invertMeshIndicies = true;
 
-        public List<Vector3> verticies = new();
-        public List<int> indices = new();
+        // TODO: consider not serializing this to save disc space
+        [HideInInspector] public List<Vector3> verticies = new();
+        [HideInInspector] public List<int> indices = new();
         public EnumUnknownEnum unknownEnum;
         public Mesh colliderMesh;
 

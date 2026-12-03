@@ -130,7 +130,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
 #endif
                     } else {
                         // is a user defined shader or is a built in that we have not marked as known
-                        Debug.LogError($"Did not find shader for {materialName}");
+                        // Debug.LogError($"Did not find shader for {materialName}");
                     }
 
                     // TODO: for now, dont worry about fall backs or trying to add one, just skip the material
@@ -163,7 +163,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
                         var textureHash = parameterEntry.Object;
 
                         if (!textureHashes.TryGetValue(textureHash, out var textureName)) {
-                            Debug.LogError($"Did not find texture data {textureHash} for parameter {(EnumParameterName) parameterEntry.Hash} in {entry.Name} {material.name}");
+                            //Debug.LogError($"Did not find texture data {textureHash} for parameter {(EnumParameterName) parameterEntry.Hash} in {entry.Name} {material.name}");
                             continue;
                         }
                         textureName = Path.ChangeExtension(textureName, "png");
@@ -175,7 +175,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
                             .ToList();
 
                         if (textures.Count == 0) {
-                            Debug.LogError($"Did not any texture assets for {textureName}.");
+                            //Debug.LogError($"Did not any texture assets for {textureName}.");
                             continue;
                         }
 

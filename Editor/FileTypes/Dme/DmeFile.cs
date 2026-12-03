@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Unity.Collections;
 using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.FileTypes.Dme {
@@ -100,27 +101,33 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
 
             int skeleEleCount = reader.ReadInt32();
             for (int i = 0; i < skeleEleCount; i++) {
-                var m00 = reader.ReadSingle();
-                var m01 = reader.ReadSingle();
-                var m02 = reader.ReadSingle();
-                var m03 = reader.ReadSingle();
-                var m10 = reader.ReadSingle();
-                var m11 = reader.ReadSingle();
-                var m12 = reader.ReadSingle();
-                var m13 = reader.ReadSingle();
-                var m20 = reader.ReadSingle();
-                var m21 = reader.ReadSingle();
-                var m22 = reader.ReadSingle();
-                var m23 = reader.ReadSingle();
+                Vector3 r1 = reader.ReadVector3();
+                Vector3 r2 = reader.ReadVector3();
+                Vector3 r3 = reader.ReadVector3();
+                Vector3 translate = reader.ReadVector3();
 
-                // TODO: need to check if this is actually 3x3 then xyz translate
                 var matrix = new Matrix4x4() {
-                    m00 = m00, m01 = m01, m02 = m02, m03 = m03,
-                    m10 = m10, m11 = m11, m12 = m12, m13 = m13,
-                    m20 = m20, m21 = m21, m22 = m22, m23 = m23,
-                    m30 = 0,   m31 = 0,   m32 = 0,   m33 = 1,
+                    m00 = r1.x,
+                    m01 = r1.y,
+                    m02 = r1.z,
+                    m03 = translate.x,
+                    m10 = r2.x,
+                    m11 = r2.y,
+                    m12 = r2.z,
+                    m13 = translate.y,
+                    m20 = r3.x,
+                    m21 = r3.y,
+                    m22 = r3.z,
+                    m23 = translate.z,
+                    m30 = 0,
+                    m31 = 0,
+                    m32 = 0,
+                    m33 = 1
                 };
-                InverseGlobalBindTransforms.Add(matrix);
+
+                var (pos, rot, scale) = AxisConversion.Components(matrix);
+
+                InverseGlobalBindTransforms.Add(Matrix4x4.TRS(pos, rot, scale));
             }
             for (int i = 0; i < skeleEleCount; i++) {
                 var min = reader.ReadVector3();
@@ -194,6 +201,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
                     var z = BitConverter.ToSingle(meshEntry.VertexBuffer, startIndex + 8);
 
                     vertices[i] = AxisConversion.Position(new Vector3(x, y, z));
+                    //vertices[i] = new Vector3(x, y, z);
                 }
             } else {
                 Debug.LogError($"Unimplemented Input Layout Type \"{positionEntry.Type}\" for Position.");
@@ -214,6 +222,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
                         var z = BitConverter.ToSingle(meshEntry.VertexBuffer, startIndex + 8);
 
                         normals[i] = AxisConversion.Position(new Vector3(x, y, z));
+                        //normals[i] = new Vector3(x, y, z);
                     }
                 } else {
                     Debug.LogError($"Unimplemented Input Layout Type \"{normalEntry.Type}\" for Normal.");
@@ -247,8 +256,69 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
             var weightLayout = inputLayout.Entries.SingleOrDefault(x => x.Usage == MaterialInfo.InputLayout.Entry.EntryUsage.BlendWeight);
             var weightIdxLayout = inputLayout.Entries.SingleOrDefault(x => x.Usage == MaterialInfo.InputLayout.Entry.EntryUsage.BlendIndices);
             if (weightLayout != null && weightIdxLayout != null) {
-                // TODO: how should the sub mesh bone map stuff blarg affect this stuff? for now, im going to do the naieve thing and just leave it alone, but will need to revisit
-                
+                // in theory, the bone map of the DME maps a local bone index (so a value in the indices) to a global (whole skeleton) index
+                Dictionary<int, int> map = new();
+                for (int i = (int) subMeshDef.BoneMappingStart; i < subMeshDef.BoneMappingStart + subMeshDef.BoneMappingCount; i++) {
+                    var mapping = BonePalletMapping[i];
+                    map.Add(mapping.Value, mapping.BoneIndex);
+                }
+
+                var bonesPerVert = new byte[subMeshDef.VertexCount];
+                var boneWeights = new List<BoneWeight1>();
+
+                int largestIdx = 0;
+
+                for (int i = 0; i < subMeshDef.VertexCount; i++) {
+                    // will not be checking the types, can assert that CWA always is Float3 for weights and D3DColor for idxs
+                    int weightOffset = weightLayout.Offset + (i + (int) subMeshDef.VertexRangeStart) * meshEntry.VertexSize;
+                    int indexOffset = weightIdxLayout.Offset + (i + (int) subMeshDef.VertexRangeStart) * meshEntry.VertexSize;
+
+                    var x = BitConverter.ToSingle(meshEntry.VertexBuffer, weightOffset + 0);
+                    var y = BitConverter.ToSingle(meshEntry.VertexBuffer, weightOffset + 4);
+                    var z = BitConverter.ToSingle(meshEntry.VertexBuffer, weightOffset + 8);
+                    var w = Mathf.Abs(x + y + z - 1);
+                    // if w is some very small number (for a float), clamp to 0
+                    if (w < 1e-5) {
+                        w = 0;
+                    }
+
+                    var r = demap(x, meshEntry.VertexBuffer[indexOffset + 0], map);
+                    var g = demap(y, meshEntry.VertexBuffer[indexOffset + 1], map);
+                    var b = demap(z, meshEntry.VertexBuffer[indexOffset + 2], map);
+                    var a = demap(w, meshEntry.VertexBuffer[indexOffset + 3], map);
+
+                    Debug.Log($"{new Color32(r.idx, g.idx, b.idx, a.idx)}");
+
+                    List<(float f, byte b)> list = new();
+                    if (r.idx != 0 || r.zeroSignificant) {
+                        list.Add((x, r.idx));
+                    }
+                    if (g.idx != 0 || g.zeroSignificant) {
+                        list.Add((y, g.idx));
+                    }
+                    if (b.idx != 0 || b.zeroSignificant) {
+                        list.Add((z, b.idx));
+                    }
+                    if (a.idx != 0 || a.zeroSignificant) {
+                        list.Add((w, a.idx));
+                    }
+
+                    list.Sort((a, b) => a.f.CompareTo(b.f));
+
+                    largestIdx = Mathf.Max(largestIdx, Mathf.Max(r.idx, Mathf.Max(g.idx, Mathf.Max(b.idx, a.idx))));
+
+                    bonesPerVert[i] = (byte) list.Count;
+                    foreach (var (f, idx) in list) {
+                        boneWeights.Add(new BoneWeight1() { boneIndex = idx, weight = f });
+                    }
+                }
+
+                // InverseGlobalBindTransforms is exactly what is needed for the bind poses
+                mesh.bindposes = InverseGlobalBindTransforms.ToArray();
+
+                var bonesPerVertexArray = new NativeArray<byte>(bonesPerVert, Allocator.Temp);
+                var weightsArray = new NativeArray<BoneWeight1>(boneWeights.ToArray(), Allocator.Temp);
+                mesh.SetBoneWeights(bonesPerVertexArray, weightsArray);
             }
 
             // Indices
@@ -268,11 +338,28 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
 
             return mesh;
         }
+
+        private (byte idx, bool zeroSignificant) demap(float test, byte original, Dictionary<int, int> map) {
+            // if the float is significantly close to 0, we can ignore the value and just return (0, false);
+            if (test < 1e-5) {
+                return (0, false);
+            }
+
+            // very important
+            if (map.TryGetValue(original, out var to)) {
+                return ((byte) to, true);
+            }
+
+            return (original, true);
+        }
     }
 
+    // Rename class to BoneCompressionMapping
     [Serializable]
     public class BonePalletMapping {
+        // rename to skeleton index
         public short BoneIndex;
+        // rename to mesh data index
         public short Value;
     }
 
