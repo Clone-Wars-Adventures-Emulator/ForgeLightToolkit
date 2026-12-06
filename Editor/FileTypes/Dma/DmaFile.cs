@@ -120,7 +120,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
 
             for (int i = 0; i < MaterialEntries.Count; i++) {
                 var entry = MaterialEntries[i];
-                var materialName = IShaderNameSelector.GetUnityShaderForMaterial(entry.Name);
+                var materialName = IExternals.GetUnityShaderForMaterial(entry.Name);
 
                 var shader = Shader.Find(materialName);
                 if (shader == null) {

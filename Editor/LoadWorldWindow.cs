@@ -1,4 +1,3 @@
-using ForgeLightToolkit.Editor.FileTypes;
 using ForgeLightToolkit.Editor.FileTypes.Adr;
 using ForgeLightToolkit.Editor.FileTypes.Agr;
 using ForgeLightToolkit.Editor.FileTypes.Cdt;
@@ -8,6 +7,7 @@ using ForgeLightToolkit.Editor.FileTypes.Dsk;
 using ForgeLightToolkit.Editor.FileTypes.Gck2;
 using ForgeLightToolkit.Editor.FileTypes.Gcnk;
 using ForgeLightToolkit.Editor.FileTypes.Gzne;
+using ForgeLightToolkit.Editor.XmlData;
 using ForgeLightToolkit.Runtime;
 using ForgeLightToolkit.Runtime.EditorDebug;
 using System;
@@ -15,6 +15,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Xml.Serialization;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -355,8 +358,6 @@ namespace ForgeLightToolkit.Editor {
 
         // ReSharper disable Unity.PerformanceAnalysis
         private void LoadWorld(GzneFile gzneFile, string loadedWorldName) {
-            // TODO: is it worth looking into handling upserts?
-
             GameObject loadedWorldObject = AssetDatabase.LoadAssetAtPath<GameObject>(Path.Combine(worldPrefabSavePath, $"World_{loadedWorldName}.prefab"));
             if (loadedWorldObject != null && !overrideWorldPrefabsAndMats && !fastMode) {
                 PrefabUtility.InstantiatePrefab(loadedWorldObject);
@@ -419,6 +420,8 @@ namespace ForgeLightToolkit.Editor {
 
                         foreach (var tile in gcnkFile.Tiles) {
                             Material loadedChunkMaterial = AssetDatabase.LoadAssetAtPath<Material>(Path.Combine(terrainMaterialsSavePath, gcnkFile.name + "_" + tile.Index.ToString() + ".mat"));
+
+                            // If this material is used, it will be saved in the scene
                             var chunkMaterial = new Material(Shader.Find($"FLTK/Built-In/RuntimeTerrain_{tile.EcoDataList.Count}")) {
                                 name = $"Tile {tile.Index}"
                             };
@@ -473,6 +476,7 @@ namespace ForgeLightToolkit.Editor {
                             if (fileExtension == ".adr") {
                                 LoadAdrFile(runtimeObject.FileName, chunkObject, runtimeObject.Position, runtimeObject.Scale, runtimeObject.Rotation, runtimeObject.SpawnContext);
                             } else if (fileExtension == ".agr") {
+                                Debug.Log($"AGR_MARKER: {runtimeObject.FileName}");
                                 var agrFilePath = Path.Combine(assetsPath, runtimeObject.FileName);
 
                                 var agrFile = AssetDatabase.LoadAssetAtPath<AgrFile>(agrFilePath);
@@ -501,6 +505,7 @@ namespace ForgeLightToolkit.Editor {
 
                             SetLightProperties(lightComp, rawLight);
 
+                            // TODO: its probably easier to just persist the raw light's data....
                             // persist this data so that we can reset the light to default via a button in the inspector if we want to
                             var flLight = lightObject.AddComponent<ForgelightLight>();
                             flLight.uniqueLightId = ForgelightLight.CreateUniqueLightId(tile.Coords.x, tile.Coords.y, i, rawLight.ColorName);
@@ -511,11 +516,29 @@ namespace ForgeLightToolkit.Editor {
 
             addWallsToGameObject(flWorld, gzneFile);
 
+            var areas = Directory.EnumerateFiles("Assets", "*.xml", SearchOption.AllDirectories)
+                .Where(p => p != null && Path.GetFileNameWithoutExtension(p).Equals($"{loadedWorldName}Areas"))
+                .ToArray();
+            if (areas.Length > 0) {
+                if (areas.Length > 1) {
+                    Debug.LogError(@$"Found {areas.Length} areas for world type {loadedWorldName}
+Using: {areas[0]}
+Ignored: [{string.Join("\n  ", areas.Where((_, i) => i != 0))}
+]");
+                }
+
+                var areaObjs = AreaXml.Read(areas[0]);
+                foreach (var area in areaObjs) {
+                    IExternals.ApplyAreaXmlToWorld(worldObject, area);
+                }
+            }
+
             if (!fastMode) {
                 PrefabUtility.SaveAsPrefabAssetAndConnect(worldObject, Path.Combine(worldPrefabSavePath, worldObject.name + ".prefab"), InteractionMode.AutomatedAction);
             }
         }
 
+        // TODO: this needs to be moved to the AdrImporter
         // ReSharper disable Unity.PerformanceAnalysis
         private void LoadAdrFile(string adrFileName, GameObject parentObject, Vector4 position, float scale, Quaternion rotation, int runtimeId = 0) {
             var existingPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path.Combine(prefabSavePath, Path.ChangeExtension(adrFileName, "prefab")));
@@ -659,7 +682,7 @@ namespace ForgeLightToolkit.Editor {
             }
 
             // Apply the extensions to the adr instance
-            IAdrExtender.ApplyExtenstionsToPrefab(runtimeObject, adrFile);
+            IExternals.ApplyExtensionsToPrefab(runtimeObject, adrFile);
 
             objectsAlreadyProcessed.Add(runtimeObject.name);
             if (!fastMode) {
@@ -703,6 +726,7 @@ namespace ForgeLightToolkit.Editor {
             meshCollider.sharedMesh = cdtFile.colliderMesh;
         }
 
+        [Obsolete("This menu option is no longer supported and should be removed")]
         [MenuItem("ForgeLight/Ensure Preafabs Have Correct ADR File Name")]
         public static void EnsurePreafabsHaveCorrectName() {
             var all = Directory.EnumerateFiles("Assets/Worlds", "*.prefab", SearchOption.AllDirectories);
@@ -736,6 +760,7 @@ namespace ForgeLightToolkit.Editor {
             }
         }
 
+        [Obsolete("This menu option is no longer supported and should be removed")]
         [MenuItem("ForgeLight/Add Colliders to ADR Prefabs")]
         public static void AddCollidersToObjectPrefabs() {
             var all = Directory.EnumerateFiles("Assets/Worlds", "*.prefab", SearchOption.AllDirectories);
@@ -811,6 +836,7 @@ namespace ForgeLightToolkit.Editor {
 
         }
 
+        [Obsolete("This menu option is no longer supported and should be removed")]
         [MenuItem("ForgeLight/Add Invisible Walls to Current World")]
         public static void AddInvisibleWallsToExistingWorld() {
             // TODO: do i make this only use ForgelightWorld or do i keep the old way in?
