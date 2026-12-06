@@ -1,3 +1,6 @@
+// Uncomment to serialize the Index and Vertex buffer into the saved unity asset
+//#define DEBUG_GCNK
+
 using Ionic.Zlib;
 using System;
 using System.IO;
@@ -11,31 +14,23 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gcnk {
 
         public Vector2Int Coords;
 
-        [HideInInspector]
         public List<Tile> Tiles = new();
-
-        [HideInInspector]
         public Texture2D DetailMask;
-
-        [HideInInspector]
         public List<ExportRenderBatch> ExportRenderBatches = new();
 
-        [HideInInspector]
+#if !DEBUG_GCNK
+        [NonSerialized]
+#endif
         public ushort[] IndexBuffer;
-
-        [HideInInspector]
+#if !DEBUG_GCNK
+        [NonSerialized]
+#endif
         public Vertex[] VertexBuffer;
 
-        [HideInInspector]
         public Mesh Mesh;
 
-        [HideInInspector]
         public List<Vector4> BvhCenters = new();
-
-        [HideInInspector]
         public List<Vector4> BvhSizes = new();
-
-        [HideInInspector]
         public List<int> Depth = new();
 
         public bool Load(string filePath) {

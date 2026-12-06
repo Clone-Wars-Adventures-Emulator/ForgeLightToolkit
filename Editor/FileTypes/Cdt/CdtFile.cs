@@ -1,5 +1,9 @@
-using System.IO;
+// Uncomment if you want to debug the vertex and index data for this collider
+//#define DEBUG_GCNK
+
+using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.FileTypes.Cdt {
@@ -23,9 +27,14 @@ namespace ForgeLightToolkit.Editor.FileTypes.Cdt {
 
         public bool invertMeshIndicies = true;
 
-        // TODO: consider not serializing this to save disc space
-        [HideInInspector] public List<Vector3> verticies = new();
-        [HideInInspector] public List<int> indices = new();
+        #if !DEBUG_GCNK
+        [NonSerialized]
+        #endif
+        public List<Vector3> vertices = new();
+        #if !DEBUG_GCNK
+        [NonSerialized]
+        #endif
+        public List<int> indices = new();
         public EnumUnknownEnum unknownEnum;
         public Mesh colliderMesh;
 
@@ -74,7 +83,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Cdt {
                 var y = reader.ReadSingle();
                 var z = reader.ReadSingle();
 
-                verticies.Add(AxisConversion.Position(new Vector3(x, y, z)));
+                vertices.Add(AxisConversion.Position(new Vector3(x, y, z)));
             }
 
             var triangleCount = reader.ReadUInt32();
@@ -91,7 +100,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Cdt {
             //}
 
             colliderMesh = new Mesh();
-            colliderMesh.SetVertices(verticies);
+            colliderMesh.SetVertices(vertices);
             //colliderMesh.SetIndices(reversedIndicies, MeshTopology.Triangles, 0);
             colliderMesh.SetIndices(indices, MeshTopology.Triangles, 0);
             colliderMesh.name = $"{name}_Collider";

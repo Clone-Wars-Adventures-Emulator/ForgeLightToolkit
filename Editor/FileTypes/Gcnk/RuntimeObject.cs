@@ -1,3 +1,6 @@
+// uncomment to serialize unknown fields for debugging
+// #define DEBUG_RO
+
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -23,8 +26,14 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gcnk {
         public Vector4 Unknown9;
 
         public int SpawnContext;
-        public int Unknown11;
 
+        #if !DEBUG_RO
+        [NonSerialized]
+        #endif
+        public int Unknown11;
+        #if !DEBUG_RO
+        [NonSerialized]
+        #endif
         public List<byte[]> Unknown12 = new();
 
         public RuntimeObject(int version) {

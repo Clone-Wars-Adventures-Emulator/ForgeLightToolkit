@@ -7,7 +7,6 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gck2 {
         public int Version;
 
         public int TextureSize;
-
         public Texture2D Texture;
 
         public bool Load(string filePath) {

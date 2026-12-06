@@ -17,7 +17,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
 
         public List<MeshEntry> MeshEntries = new();
         public List<SubMeshDefinition> Definitions = new();
-        public List<BonePalletMapping> BonePalletMapping = new();
+        public List<BoneCompressionMapping> BonePalletMapping = new();
 
         // bone related stuff, all of these are together, but for some reason they are not part of a struct...
         public List<Matrix4x4> InverseGlobalBindTransforms = new();
@@ -92,9 +92,9 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
 
             int bonePalletCount = reader.ReadInt32();
             for (int i = 0; i < bonePalletCount; i++) {
-                var map = new BonePalletMapping() {
-                    BoneIndex = reader.ReadInt16(),
-                    Value = reader.ReadInt16(),
+                var map = new BoneCompressionMapping() {
+                    SkeletonIndex = reader.ReadInt16(),
+                    LocalIndex = reader.ReadInt16(),
                 };
                 BonePalletMapping.Add(map);
             }
@@ -260,7 +260,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
                 Dictionary<int, int> map = new();
                 for (int i = (int) subMeshDef.BoneMappingStart; i < subMeshDef.BoneMappingStart + subMeshDef.BoneMappingCount; i++) {
                     var mapping = BonePalletMapping[i];
-                    map.Add(mapping.Value, mapping.BoneIndex);
+                    map.Add(mapping.LocalIndex, mapping.SkeletonIndex);
                 }
 
                 var bonesPerVert = new byte[subMeshDef.VertexCount];
@@ -354,13 +354,10 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
         }
     }
 
-    // Rename class to BoneCompressionMapping
     [Serializable]
-    public class BonePalletMapping {
-        // rename to skeleton index
-        public short BoneIndex;
-        // rename to mesh data index
-        public short Value;
+    public class BoneCompressionMapping {
+        public short SkeletonIndex;
+        public short LocalIndex;
     }
 
     [Serializable]

@@ -1,3 +1,6 @@
+// Uncomment if you want to serialize the vertex and index buffers into the unity asset for use with external tools
+//#define DEBUG_ME
+
 using System;
 using UnityEngine;
 
@@ -16,9 +19,13 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
         public int IndexSize;
         public int IndexCount;
 
-        // TODO: consider not serializing this, it will consume a lot of data on disk...
-        // The downside is that you cannot use it for editor tools (which should be fine, it should only be needed on import for now)
+        #if !DEBUG_ME
+        [NonSerialized]
+        #endif
         [HideInInspector] public byte[] VertexBuffer;
+        #if !DEBUG_ME
+        [NonSerialized]
+        #endif
         [HideInInspector] public byte[] IndexBuffer;
     }
 }
