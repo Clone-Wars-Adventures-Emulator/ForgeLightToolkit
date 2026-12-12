@@ -33,10 +33,15 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gcnk {
         public List<Vector4> BvhSizes = new();
         public List<int> Depth = new();
 
-        public bool Load(string filePath) {
+        public bool Load(string filePath, out bool empty) {
             name = Path.GetFileNameWithoutExtension(filePath);
 
             var reader = new Reader(File.OpenRead(filePath));
+            if (reader.Remaining == 5) {
+                empty = true;
+                return false;
+            }
+            empty = false;
 
             var magic = new string(reader.ReadChars(4));
 

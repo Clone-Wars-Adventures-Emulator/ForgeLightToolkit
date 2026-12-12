@@ -13,17 +13,20 @@ namespace ForgeLightToolkit.Editor.Importers {
 
             var gcnkFile = ScriptableObject.CreateInstance<GcnkFile>();
 
-            if (!gcnkFile.Load(ctx.assetPath)) {
-                ctx.LogImportError($"Failed to load gcnk file. ({ctx.assetPath})");
-                return;
-            }
-
             ctx.AddObjectToAsset("Gcnk", gcnkFile);
             ctx.SetMainObject(gcnkFile);
 
+            if (!gcnkFile.Load(ctx.assetPath, out var empty)) {
+                if (!empty) {
+                    // only log an import failure as a failure if the file wasnt empty
+                    ctx.LogImportError($"Failed to load gcnk file. ({ctx.assetPath})");
+                }
+                return;
+            }
+
             ctx.AddObjectToAsset("Mesh", gcnkFile.Mesh);
 
-            if (gcnkFile.DetailMask is not null) {
+            if (gcnkFile.DetailMask != null) {
                 ctx.AddObjectToAsset("DetailMask", gcnkFile.DetailMask);
             }
         }

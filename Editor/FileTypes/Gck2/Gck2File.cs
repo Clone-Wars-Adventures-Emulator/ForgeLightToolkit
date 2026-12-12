@@ -9,10 +9,15 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gck2 {
         public int TextureSize;
         public Texture2D Texture;
 
-        public bool Load(string filePath) {
+        public bool Load(string filePath, out bool empty) {
             name = Path.GetFileNameWithoutExtension(filePath);
 
             var reader = new Reader(File.OpenRead(filePath));
+            if (reader.Remaining == 5) {
+                empty = true;
+                return false;
+            }
+            empty = false;
 
             var magic = new string(reader.ReadChars(4));
 

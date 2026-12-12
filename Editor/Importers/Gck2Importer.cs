@@ -13,13 +13,16 @@ namespace ForgeLightToolkit.Editor.Importers {
 
             var gck2File = ScriptableObject.CreateInstance<Gck2File>();
 
-            if (!gck2File.Load(ctx.assetPath)) {
-                ctx.LogImportError($"Failed to load gck2 file. ({ctx.assetPath})");
-                return;
-            }
-
             ctx.AddObjectToAsset("Gck2", gck2File);
             ctx.SetMainObject(gck2File);
+
+            if (!gck2File.Load(ctx.assetPath, out var empty)) {
+                if (!empty) {
+                    // only log an import failure as a failure if the file wasnt empty
+                    ctx.LogImportError($"Failed to load gck2 file. ({ctx.assetPath})");
+                }
+                return;
+            }
 
             ctx.AddObjectToAsset("Texture", gck2File.Texture);
         }
