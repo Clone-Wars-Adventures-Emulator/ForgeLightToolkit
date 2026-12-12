@@ -287,8 +287,6 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
                     var b = demap(z, meshEntry.VertexBuffer[indexOffset + 2], map);
                     var a = demap(w, meshEntry.VertexBuffer[indexOffset + 3], map);
 
-                    Debug.Log($"{new Color32(r.idx, g.idx, b.idx, a.idx)}");
-
                     List<(float f, byte b)> list = new();
                     if (r.idx != 0 || r.zeroSignificant) {
                         list.Add((x, r.idx));

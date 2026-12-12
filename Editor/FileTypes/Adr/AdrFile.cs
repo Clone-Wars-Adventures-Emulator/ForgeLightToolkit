@@ -2,10 +2,20 @@
 #define DEBUG_ADR_PARSING
 // print out all instances of 0xFE tags in
 // #define DEBUG_ALL_FE_INSTANCES
+using ForgeLightToolkit.Editor.FileTypes.Cdt;
+using ForgeLightToolkit.Editor.FileTypes.Dma;
+using ForgeLightToolkit.Editor.FileTypes.Dme;
+using ForgeLightToolkit.Editor.FileTypes.Dsk;
+using ForgeLightToolkit.Editor.FileTypes.Map;
+using ForgeLightToolkit.Runtime;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.AssetImporters;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ForgeLightToolkit.Editor.FileTypes.Adr {
     public class AdrFile : ScriptableObject {
@@ -165,6 +175,167 @@ namespace ForgeLightToolkit.Editor.FileTypes.Adr {
 
             return true;
         }
+
+        #region Asset Object Creation
+        public bool CreateAssetObject(AssetImportContext ctx) {
+            if (string.IsNullOrEmpty(modelFileName)) {
+                ctx.LogImportError($"{name} does not have a model file. This seems wrong.");
+                return false;
+            }
+
+            DmeFile dme = FindAsset<DmeFile>(modelFileName, ctx);
+            if (dme == null) {
+                // don't need to log error here, find asset does it
+                return false;
+            }
+
+            DmaFile dma;
+            if (string.IsNullOrEmpty(materialFileName)) {
+                dma = dme.DmaFile;
+                if (dma == null) {
+                    ctx.LogImportError($"{name} has no material file name and the dme does not have an embedded dma. This is wrong.");
+                    return false;
+                }
+            } else {
+                dma = FindAsset<DmaFile>(materialFileName, ctx);
+                if (dma == null) {
+                    // don't need to log error here, find asset does it
+                    return false;
+                }
+            }
+
+            // not required
+            DskFile dsk = null;
+            if (!string.IsNullOrEmpty(skeletonFileName)) {
+                dsk = FindAsset<DskFile>(skeletonFileName, ctx);
+                // but if it is specified, and its missing, thats an error
+                if (dsk == null) {
+                    return false;
+                }
+            }
+
+            // not required
+            CdtFile cdt = null;
+            if (!string.IsNullOrEmpty(collisionFile)) {
+                cdt = FindAsset<CdtFile>(collisionFile, ctx);
+                // but if it is specified, and its missing, thats an error
+                if (cdt == null) {
+                    return false;
+                }
+            }
+
+            // Created the root game object
+            var rootGo = new GameObject(name + " Asset");
+
+            // Handle the construction of the collider
+            if (cdt != null) {
+                var colliderGo = MakeChild("Collider", rootGo.transform);
+                var collider = colliderGo.AddComponent<MeshCollider>();
+                collider.sharedMesh = cdt.colliderMesh;
+            }
+
+            // Construct the mesh renderers
+            var meshParent = MakeChild("Meshes", rootGo.transform);
+            SkinnedMeshRenderer[] skinned = new SkinnedMeshRenderer[dme.submeshes.Count];
+            for (int i = 0; i < dme.submeshes.Count; i++) {
+                var submesh = dme.submeshes[i];
+                var obj = MakeChild(submesh.mesh.name, meshParent.transform);
+
+                // change which renderer to make if there is a skeleton
+                Renderer render;
+                if (dsk != null) {
+                    var smr = obj.AddComponent<SkinnedMeshRenderer>();
+                    render = smr;
+                    skinned[i] = smr;
+                    smr.sharedMesh = submesh.mesh;
+                } else {
+                    var filter = obj.AddComponent<MeshFilter>();
+                    render = obj.AddComponent<MeshRenderer>();
+                    filter.sharedMesh = submesh.mesh;
+                }
+
+                // Common material handling
+                var matIdx = dme.MeshEntries[submesh.meshEntryIdx].MaterialIndex;
+                if (dma.MaterialEntries[matIdx].Name.Contains("NoShadow")) {
+                    render.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                render.sharedMaterial = dma.materials[matIdx];
+            }
+
+            // place the skeleton if it exists
+            if (dsk != null) {
+                var skeletonParent = MakeChild("Skeleton", rootGo.transform);
+
+                var path = AssetDatabase.GetAssetPath(dsk);
+                var all = AssetDatabase.LoadAllAssetsAtPath(path);
+                var skeletonPrefab = (ForgeLightSkeleton) all.FirstOrDefault(o => o is ForgeLightSkeleton);
+                if (skeletonPrefab == null) {
+                    ctx.LogImportError($"Did not find skeleton sub asset at {path}");
+                    return false;
+                }
+
+                var skeleton = Instantiate(skeletonPrefab);
+                if (skeleton == null || skeleton.gameObject == null || string.IsNullOrEmpty(skeleton.gameObject.name)) {
+                    ctx.LogImportError($"Skeleton {skeletonFileName} is invalid. Required for {name}");
+                }
+                skeleton.gameObject.name = skeleton.gameObject.name.Replace("(Clone)", "");
+                skeleton.transform.SetParent(skeletonParent.transform, false);
+
+                foreach (var smr in skinned) {
+                    smr.rootBone = skeleton.bones[0];
+                    smr.bones = skeleton.bones;
+                }
+            }
+
+            // = = = = = = = = = = = 
+            // TODO: What else do we need to do here?
+            // = = = = = = = = = = = 
+
+            // extend the created asset object
+            IExternals.ApplyExtensionsToAdrAsset(rootGo, this);
+
+            // save the created asset object to the import context
+            ctx.AddObjectToAsset("prefab", rootGo);
+            ctx.SetMainObject(rootGo);
+
+            return true;
+        }
+
+        private T FindAsset<T>(string assetName, AssetImportContext ctx) where T : UnityEngine.Object {
+            var baseAssetName = Path.GetFileNameWithoutExtension(assetName);
+            var ext = Path.GetExtension(assetName);
+
+            var files = Directory.EnumerateFiles("Assets", $"*{ext}", SearchOption.AllDirectories)
+                // Windows file system is case insensitive, and of course SOE couldnt stick to once casing.
+                // EX: Tower_MortarCannon_Rank1.adr requires Tower_MortarCannon_Rank1_LOD0.dme, but the file as extracted from the pack is Tower_MortarCannon_Rank1_lod0....
+                .Where(p => baseAssetName.Equals(Path.GetFileNameWithoutExtension(p), StringComparison.InvariantCultureIgnoreCase))
+                .Select(p => AssetDatabase.LoadAssetAtPath<T>(p))
+                .Where(a => a != null);
+
+            var count = files.Count();
+
+            if (count == 0) {
+                ctx.LogImportError($"{name} did not find any {typeof(T).Name} assets for {assetName}");
+                return null;
+            } else if (count == 1) {
+                return files.First();
+            } else {
+                ctx.LogImportWarning($"{name} found more than one {typeof(T).Name} for {assetName}. Using the first of: [{string.Join("\n  ", files)}\n]");
+                return files.First();
+            }
+        }
+
+        private GameObject MakeChild(string name, Transform parent) {
+            return new GameObject(name) {
+                transform = {
+                    parent = parent,
+                    localPosition = Vector3.zero,
+                    localScale = Vector3.one,
+                    localRotation = Quaternion.identity
+                }
+            };
+        }
+        #endregion
 
         #region ADR Type 0x01, Skeleton Data
         private void ParseSkeletonData(byte[] data, string adrFilePath) {

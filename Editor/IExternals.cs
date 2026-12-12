@@ -31,9 +31,9 @@ namespace ForgeLightToolkit.Editor {
             externals.Sort((a, b) => a.Weight.CompareTo(b.Weight));
         }
 
-        internal static void ApplyExtensionsToPrefab(GameObject prefabInstance, AdrFile adrFile) {
+        internal static void ApplyExtensionsToAdrAsset(GameObject assetObj, AdrFile adrFile) {
             foreach (var external in externals) {
-                external.ExtendAdrPrefab(prefabInstance, adrFile);
+                external.ExtendAdrAsset(assetObj, adrFile);
             }
         }
 
@@ -59,11 +59,11 @@ namespace ForgeLightToolkit.Editor {
         // Higher runs later
         public int Weight { get; }
         /// <summary>
-        /// Extend the prefabInstance GameObject with data specific to the given adr file just before it is saved as a prefab
+        /// Extend the assetObj GameObject with data specific to the given adr file just before it is saved as a prefab
         /// </summary>
-        /// <param name="prefabInstance">The GameObject instance that is about to be saved as a prefab that should be extended with custom data</param>
+        /// <param name="assetObj">The GameObject instance that is about to be saved as a prefab that should be extended with custom data</param>
         /// <param name="adrFile">The adr data instance from the FLTK parsers</param>
-        public void ExtendAdrPrefab(GameObject prefabInstance, AdrFile adrFile);
+        public void ExtendAdrAsset(GameObject assetObj, AdrFile adrFile);
 
         /// <summary>
         /// Given the AreaXml instance, apply the correct areas to the given world. Return true if the call to this method actually modified the created world and applied the area.

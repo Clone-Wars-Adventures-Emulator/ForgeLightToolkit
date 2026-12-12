@@ -80,7 +80,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gzne {
     public class Property {
         // required for all props
         [XmlAttribute]
-        public EnumAreaPropertyType type; // likely an enum
+        public EnumAreaPropertyType type;
         [XmlAttribute]
         public ushort id;
 

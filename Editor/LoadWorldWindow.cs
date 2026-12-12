@@ -292,6 +292,7 @@ namespace ForgeLightToolkit.Editor {
 
                 objectsAlreadyProcessed.Clear();
 
+                // TODO: this may get deprecated
                 try {
                     AssetDatabase.StartAssetEditing();
                     foreach (var adrFileAssetGuid in adrFileAssetGuids) {
@@ -560,129 +561,22 @@ Ignored: [{string.Join("\n  ", areas.Where((_, i) => i != 0))}
             }
 
             var adrFilePath = Path.Combine(assetsPath, adrFileName);
-            var adrFile = AssetDatabase.LoadAssetAtPath<AdrFile>(adrFilePath);
-
-            if (adrFile == null) {
-                Debug.LogError($"Failed to load Adr. {adrFilePath}");
+            var adrPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(adrFilePath);
+            if (adrPrefab == null) {
+                Debug.LogError($"Failed to load Adr prefab object. {adrFilePath}");
                 return;
             }
 
-            if (adrFile.modelFileName is null) {
-                Debug.LogError($"Adr has no model file name. {adrFilePath}");
-                return;
+            var runtimeObject = Instantiate(adrPrefab);
+            if (parentObject != null) {
+                runtimeObject.transform.parent = parentObject.transform;
             }
-
-            var dmeFilePath = Path.Combine(assetsPath, adrFile.modelFileName);
-            var dmeFile = AssetDatabase.LoadAssetAtPath<DmeFile>(dmeFilePath);
-            if (dmeFile == null) {
-                Debug.LogError($"Failed to load Dme. {dmeFilePath}");
-                return;
-            }
-
-            var dmaFilePath = Path.Combine(assetsPath, adrFile.materialFileName);
-            var dmaFile = AssetDatabase.LoadAssetAtPath<DmaFile>(dmaFilePath);
-            if (dmaFile == null) {
-                Debug.LogError($"Dma specified by {adrFile.name} ({adrFile.materialFileName}) does not exist, will use embedded DMA file materials");
-                dmaFile = dmeFile.DmaFile;
-            }
-
-            DskFile dsk = null;
-            string dskPath = null;
-            if (!string.IsNullOrEmpty(adrFile.skeletonFileName)) {
-                // TODO: find it via the Asset DB later
-                var dskFilePath = Path.Combine($"{assetsPath}/Skeletons", adrFile.skeletonFileName);
-                var dskFile = AssetDatabase.LoadAssetAtPath<DskFile>(dskFilePath);
-                if (dskFile != null) {
-                    dskPath = dskFilePath;
-                    dsk = dskFile;
-                }
-            }
-
-            var runtimeObject = new GameObject(adrFileName.Split(".")[0]) {
-                transform = {
-                    parent = parentObject == null ? null : parentObject.transform,
-                    localPosition = position,
-                    localScale = Vector3.one * scale,
-                    localRotation = rotation
-                }
-            };
+            runtimeObject.transform.SetLocalPositionAndRotation(position, rotation);
+            runtimeObject.transform.localScale = new Vector3(scale, scale, scale);
 
             // add the runtime data for this object
             var flo = runtimeObject.AddComponent<ForgelightObject>();
             flo.adrFileName = adrFileName;
-
-            if (adrFile.collisionFile != null && adrFile.collisionFile.Length > 0) {
-                AddColliderToObject(runtimeObject, adrFile.collisionFile);
-            }
-
-            if (dsk != null) {
-                var all = AssetDatabase.LoadAllAssetsAtPath(dskPath);
-                var ske = all.FirstOrDefault(o => o is ForgeLightSkeleton);
-                if (ske == null) {
-                    Debug.LogError($"Did not find skeleton sub asset at {dskPath}");
-                    return;
-                }
-                var flSke = Instantiate((ForgeLightSkeleton) ske);
-                if (flSke == null || flSke.gameObject == null || flSke.gameObject.name == null) {
-                    Debug.LogError($"Invalid Skeleton: {dskPath} for adr {adrFilePath}");
-                    return;
-                }
-                flSke.gameObject.name = flSke.gameObject.name.Replace("(Clone)", ""); 
-                flSke.transform.SetParent(runtimeObject.transform, false);
-
-                // TODO: need to put the skeleton on the skeleton
-                foreach (var submesh in dmeFile.submeshes) {
-                    var obj = new GameObject(submesh.mesh.name) {
-                        transform = {
-                            parent = runtimeObject.transform,
-                            localPosition = Vector3.zero,
-                            localScale = Vector3.one,
-                            localRotation = Quaternion.identity
-                        }
-                    };
-
-                    var skinedRender = obj.AddComponent<SkinnedMeshRenderer>();
-                    skinedRender.sharedMesh = submesh.mesh;
-
-                    var matIdx = dmeFile.MeshEntries[submesh.meshEntryIdx].MaterialIndex;
-                    if (dmaFile.MaterialEntries[matIdx].Name.Contains("NoShadow")) {
-                        skinedRender.shadowCastingMode = ShadowCastingMode.Off;
-                    }
-                    skinedRender.sharedMaterial = dmaFile.materials[matIdx];
-
-                    skinedRender.rootBone = flSke.bones[0];
-                    skinedRender.bones = flSke.bones;
-                }
-
-            } else {
-                // TODO: this will all need to be moved to a universal location for ADR importing n stuff
-                foreach (var submesh in dmeFile.submeshes) {
-                    var meshObject = new GameObject(submesh.mesh.name) {
-                        transform = {
-                            parent = runtimeObject.transform,
-                            localPosition = Vector3.zero,
-                            localScale = Vector3.one,
-                            localRotation = Quaternion.identity
-                        }
-                    };
-
-                    var objectMeshFilter = meshObject.AddComponent<MeshFilter>();
-                    objectMeshFilter.sharedMesh = submesh.mesh;
-                    var objectMeshRenderer = meshObject.AddComponent<MeshRenderer>();
-
-                    var matIdx = dmeFile.MeshEntries[submesh.meshEntryIdx].MaterialIndex;
-                    if (dmaFile.MaterialEntries[matIdx].Name.Contains("NoShadow")) {
-                        objectMeshRenderer.shadowCastingMode = ShadowCastingMode.Off;
-                    }
-
-                    // Note: Switching from .material to .sharedMaterial because of the following error log
-                    // Instantiating material due to calling renderer.material during edit mode. This will leak materials into the scene. You most likely want to use renderer.sharedMaterial instead.
-                    objectMeshRenderer.sharedMaterial = dmaFile.materials[matIdx];
-                }
-            }
-
-            // Apply the extensions to the adr instance
-            IExternals.ApplyExtensionsToPrefab(runtimeObject, adrFile);
 
             objectsAlreadyProcessed.Add(runtimeObject.name);
             if (!fastMode) {
@@ -724,98 +618,6 @@ Ignored: [{string.Join("\n  ", areas.Where((_, i) => i != 0))}
 
             var meshCollider = go.AddComponent<MeshCollider>();
             meshCollider.sharedMesh = cdtFile.colliderMesh;
-        }
-
-        [Obsolete("This menu option is no longer supported and should be removed")]
-        [MenuItem("ForgeLight/Ensure Preafabs Have Correct ADR File Name")]
-        public static void EnsurePreafabsHaveCorrectName() {
-            var all = Directory.EnumerateFiles("Assets/Worlds", "*.prefab", SearchOption.AllDirectories);
-
-            try {
-                AssetDatabase.StartAssetEditing();
-                foreach (var path in all) {
-                    var prefabName = Path.GetFileNameWithoutExtension(path);
-
-                    using var prefabContext = new PrefabUtility.EditPrefabContentsScope(path);
-                    var go = prefabContext.prefabContentsRoot;
-
-                    if (go.TryGetComponent<ForgelightObject>(out var flo)) {
-                        var adrPaths = AssetDatabase.FindAssets($"t:adrFile {Path.GetFileNameWithoutExtension(flo.adrFileName)}")
-                            .Select(guid => AssetDatabase.GUIDToAssetPath(guid))
-                            .Where(path => Path.GetFileNameWithoutExtension(path) == prefabName)
-                            .ToList();
-
-                        if (adrPaths.Count == 1) {
-                            flo.adrFileName = $"{prefabName}.adr";
-                        } else {
-                            Debug.LogWarning($"{path} found {string.Join(",\n", adrPaths)} as matches");
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                Debug.LogError("Failed to ensure correct adr file names");
-                Debug.LogException(e);
-            } finally {
-                AssetDatabase.StopAssetEditing();
-            }
-        }
-
-        [Obsolete("This menu option is no longer supported and should be removed")]
-        [MenuItem("ForgeLight/Add Colliders to ADR Prefabs")]
-        public static void AddCollidersToObjectPrefabs() {
-            var all = Directory.EnumerateFiles("Assets/Worlds", "*.prefab", SearchOption.AllDirectories);
-
-            try {
-                AssetDatabase.StartAssetEditing();
-                foreach (var path in all) {
-                    try {
-                        var prefabName = Path.GetFileNameWithoutExtension(path);
-
-                        using var prefabContext = new PrefabUtility.EditPrefabContentsScope(path);
-                        var go = prefabContext.prefabContentsRoot;
-
-                        if (go.TryGetComponent<ForgelightObject>(out var flo) && !go.TryGetComponent<MeshCollider>(out var _)) {
-                            var adrPaths = AssetDatabase.FindAssets($"t:adrFile {Path.GetFileNameWithoutExtension(flo.adrFileName)}")
-                                .Select(guid => AssetDatabase.GUIDToAssetPath(guid))
-                                .Where(path => Path.GetFileNameWithoutExtension(path) == prefabName)
-                                .ToList();
-
-                            if (adrPaths.Count == 1) {
-                                var adrFile = AssetDatabase.LoadAssetAtPath<AdrFile>(adrPaths[0]);
-
-                                var cdtFileName = adrFile.collisionFile;
-                                if (cdtFileName == null || cdtFileName.Length == 0) {
-                                    // if no collider name, dont do anything
-                                    continue;
-                                }
-
-                                var cdtPaths = AssetDatabase.FindAssets($"t:cdtFile {Path.GetFileNameWithoutExtension(cdtFileName)}")
-                                    .Select(guid => AssetDatabase.GUIDToAssetPath(guid))
-                                    .Where(path => Path.GetFileNameWithoutExtension(path) == Path.GetFileNameWithoutExtension(cdtFileName))
-                                    .ToList();
-
-                                if (cdtPaths.Count == 1) {
-                                    var cdtFile = AssetDatabase.LoadAssetAtPath<CdtFile>(cdtPaths[0]);
-                                    var mc = go.AddComponent<MeshCollider>();
-                                    mc.sharedMesh = cdtFile.colliderMesh;
-                                } else {
-                                    Debug.LogWarning($"{path} found {string.Join(",\n", cdtPaths)} as cdt matches");
-                                }
-                            } else {
-                                Debug.LogWarning($"{path} found {string.Join(",\n", adrPaths)} as adr matches");
-                            }
-                        }
-                    } catch (Exception e) {
-                        Debug.LogError($"Individual Collider {path} failed");
-                        Debug.LogException(e);
-                    }
-                }
-            } catch (Exception e) {
-                Debug.LogError("Failed to apply colliders");
-                Debug.LogException(e);
-            } finally {
-                AssetDatabase.StopAssetEditing();
-            }
         }
 
         private static void addWallsToGameObject(ForgelightWorld toModify, GzneFile gzneFile) {

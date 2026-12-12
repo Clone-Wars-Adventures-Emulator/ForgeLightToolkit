@@ -16,12 +16,13 @@ namespace ForgeLightToolkit.Editor.Importers {
 
             // Logging the error here allows the ADR file to still be searchable in the asset manager with t:adrFile
             ctx.AddObjectToAsset("Adr", adrFile);
-            ctx.SetMainObject(adrFile);
 
             if (!adrFile.Load(ctx.assetPath)) {
                 ctx.LogImportError($"Failed to load adr file. ({ctx.assetPath})");
                 return;
             }
+
+            adrFile.CreateAssetObject(ctx);
         }
     }
 }
