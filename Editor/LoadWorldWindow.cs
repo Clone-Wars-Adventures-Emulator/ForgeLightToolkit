@@ -1,13 +1,9 @@
 using ForgeLightToolkit.Editor.FileTypes.Adr;
 using ForgeLightToolkit.Editor.FileTypes.Agr;
 using ForgeLightToolkit.Editor.FileTypes.Cdt;
-using ForgeLightToolkit.Editor.FileTypes.Dma;
-using ForgeLightToolkit.Editor.FileTypes.Dme;
-using ForgeLightToolkit.Editor.FileTypes.Dsk;
 using ForgeLightToolkit.Editor.FileTypes.Gck2;
 using ForgeLightToolkit.Editor.FileTypes.Gcnk;
 using ForgeLightToolkit.Editor.FileTypes.Gzne;
-using ForgeLightToolkit.Editor.XmlData;
 using ForgeLightToolkit.Runtime;
 using ForgeLightToolkit.Runtime.EditorDebug;
 using System;
@@ -15,12 +11,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Xml.Serialization;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace ForgeLightToolkit.Editor {
     public class LoadWorldWindow : EditorWindow {
@@ -567,7 +559,7 @@ Ignored: [{string.Join("\n  ", areas.Where((_, i) => i != 0))}
                 return;
             }
 
-            var runtimeObject = Instantiate(adrPrefab);
+            var runtimeObject = (GameObject) PrefabUtility.InstantiatePrefab(adrPrefab);
             if (parentObject != null) {
                 runtimeObject.transform.parent = parentObject.transform;
             }
