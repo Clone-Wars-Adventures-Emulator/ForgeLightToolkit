@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.Importers {
     // DMAs need images
-    [ScriptedImporter(1, "dme", QueueOffsets.STAGE_1_POST_IMAGES)]
+    [ScriptedImporter(1, "dme", FLTKEditorUtils.QUEUE_OFF_STAGE_1_POST_IMAGES)]
     public class DmeImporter : ScriptedImporter {
         public override void OnImportAsset(AssetImportContext ctx) {
             if (string.IsNullOrEmpty(ctx.assetPath)) {

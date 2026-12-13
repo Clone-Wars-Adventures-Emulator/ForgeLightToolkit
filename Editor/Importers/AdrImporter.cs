@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.Importers {
     // Queue weight to be after DME, DMA, DSK, and all other importers
-    [ScriptedImporter(1, "adr", QueueOffsets.STAGE_2_ADR)]
+    [ScriptedImporter(1, "adr", FLTKEditorUtils.QUEUE_OFF_STAGE_2_ADR)]
     public class AdrImporter : ScriptedImporter {
         public override void OnImportAsset(AssetImportContext ctx) {
             if (string.IsNullOrEmpty(ctx.assetPath)) {

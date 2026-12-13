@@ -914,7 +914,7 @@ namespace ForgeLightToolkit.Editor.XmlData {
                 get => _name;
                 set {
                     _name = value;
-                    NameHash = JenkinsHelper.JenkinsOneAtATimeHash(_name);
+                    NameHash = FLTKEditorUtils.JenkinsOneAtATimeHash(_name);
                 }
             }
 
@@ -990,7 +990,7 @@ namespace ForgeLightToolkit.Editor.XmlData {
                 get => _name;
                 set {
                     _name = value;
-                    NameHash = JenkinsHelper.JenkinsOneAtATimeHash(_name);
+                    NameHash = FLTKEditorUtils.JenkinsOneAtATimeHash(_name);
                 }
             }
 
@@ -1009,7 +1009,7 @@ namespace ForgeLightToolkit.Editor.XmlData {
                     get => _name;
                     set {
                         _name = value;
-                        NameHash = JenkinsHelper.JenkinsOneAtATimeHash(_name);
+                        NameHash = FLTKEditorUtils.JenkinsOneAtATimeHash(_name);
                     }
                 }
 
@@ -1023,7 +1023,7 @@ namespace ForgeLightToolkit.Editor.XmlData {
                     get => _variable;
                     set {
                         _variable = value;
-                        VariableHash = JenkinsHelper.JenkinsOneAtATimeHash(_variable);
+                        VariableHash = FLTKEditorUtils.JenkinsOneAtATimeHash(_variable);
                     }
                 }
 
@@ -1072,7 +1072,7 @@ namespace ForgeLightToolkit.Editor.XmlData {
                 get => _name;
                 set {
                     _name = value;
-                    NameHash = JenkinsHelper.JenkinsOneAtATimeHash(_name);
+                    NameHash = FLTKEditorUtils.JenkinsOneAtATimeHash(_name);
                 }
             }
 
@@ -1097,7 +1097,7 @@ namespace ForgeLightToolkit.Editor.XmlData {
                     get => _effect;
                     set {
                         _effect = value;
-                        EffectHash = JenkinsHelper.JenkinsOneAtATimeHash(_effect);
+                        EffectHash = FLTKEditorUtils.JenkinsOneAtATimeHash(_effect);
                     }
                 }
 
@@ -1111,7 +1111,7 @@ namespace ForgeLightToolkit.Editor.XmlData {
                     get => _inputLayout;
                     set {
                         _inputLayout = value;
-                        InputLayoutHash = JenkinsHelper.JenkinsOneAtATimeHash(_inputLayout);
+                        InputLayoutHash = FLTKEditorUtils.JenkinsOneAtATimeHash(_inputLayout);
                     }
                 }
 
@@ -1131,7 +1131,7 @@ namespace ForgeLightToolkit.Editor.XmlData {
                     get => _name;
                     set {
                         _name = value;
-                        NameHash = JenkinsHelper.JenkinsOneAtATimeHash(_name);
+                        NameHash = FLTKEditorUtils.JenkinsOneAtATimeHash(_name);
                     }
                 }
 

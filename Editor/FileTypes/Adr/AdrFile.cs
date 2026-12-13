@@ -183,7 +183,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Adr {
                 return false;
             }
 
-            DmeFile dme = FindAsset<DmeFile>(modelFileName, ctx);
+            DmeFile dme = FLTKEditorUtils.FindAsset<DmeFile>(name, modelFileName, ctx);
             if (dme == null) {
                 // don't need to log error here, find asset does it
                 return false;
@@ -197,7 +197,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Adr {
                     return false;
                 }
             } else {
-                dma = FindAsset<DmaFile>(materialFileName, ctx);
+                dma = FLTKEditorUtils.FindAsset<DmaFile>(name, materialFileName, ctx);
                 if (dma == null) {
                     // don't need to log error here, find asset does it
                     return false;
@@ -207,7 +207,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Adr {
             // not required
             DskFile dsk = null;
             if (!string.IsNullOrEmpty(skeletonFileName)) {
-                dsk = FindAsset<DskFile>(skeletonFileName, ctx);
+                dsk = FLTKEditorUtils.FindAsset<DskFile>(name, skeletonFileName, ctx);
                 // but if it is specified, and its missing, thats an error
                 if (dsk == null) {
                     return false;
@@ -217,7 +217,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Adr {
             // not required
             CdtFile cdt = null;
             if (!string.IsNullOrEmpty(collisionFile)) {
-                cdt = FindAsset<CdtFile>(collisionFile, ctx);
+                cdt = FLTKEditorUtils.FindAsset<CdtFile>(name, collisionFile, ctx);
                 // but if it is specified, and its missing, thats an error
                 if (cdt == null) {
                     return false;
@@ -274,6 +274,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Adr {
                     return false;
                 }
 
+                // TODO: we likely want to use PrefabUtility.InstantiatePrefab here, need to test
                 var skeleton = Instantiate(skeletonPrefab);
                 if (skeleton == null || skeleton.gameObject == null || string.IsNullOrEmpty(skeleton.gameObject.name)) {
                     ctx.LogImportError($"Skeleton {skeletonFileName} is invalid. Required for {name}");
@@ -299,30 +300,6 @@ namespace ForgeLightToolkit.Editor.FileTypes.Adr {
             ctx.SetMainObject(rootGo);
 
             return true;
-        }
-
-        private T FindAsset<T>(string assetName, AssetImportContext ctx) where T : UnityEngine.Object {
-            var baseAssetName = Path.GetFileNameWithoutExtension(assetName);
-            var ext = Path.GetExtension(assetName);
-
-            var files = Directory.EnumerateFiles("Assets", $"*{ext}", SearchOption.AllDirectories)
-                // Windows file system is case insensitive, and of course SOE couldnt stick to once casing.
-                // EX: Tower_MortarCannon_Rank1.adr requires Tower_MortarCannon_Rank1_LOD0.dme, but the file as extracted from the pack is Tower_MortarCannon_Rank1_lod0....
-                .Where(p => baseAssetName.Equals(Path.GetFileNameWithoutExtension(p), StringComparison.InvariantCultureIgnoreCase))
-                .Select(p => AssetDatabase.LoadAssetAtPath<T>(p))
-                .Where(a => a != null);
-
-            var count = files.Count();
-
-            if (count == 0) {
-                ctx.LogImportError($"{name} did not find any {typeof(T).Name} assets for {assetName}");
-                return null;
-            } else if (count == 1) {
-                return files.First();
-            } else {
-                ctx.LogImportWarning($"{name} found more than one {typeof(T).Name} for {assetName}. Using the first of: [{string.Join("\n  ", files)}\n]");
-                return files.First();
-            }
         }
 
         private GameObject MakeChild(string name, Transform parent) {
