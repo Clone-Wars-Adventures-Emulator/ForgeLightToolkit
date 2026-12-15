@@ -366,10 +366,7 @@ namespace ForgeLightToolkit.Editor {
                 for (var y = gzneFile.MinChunkZ; y <= gzneFile.MaxChunkZ; y += gzneFile.TilePerChunkAxis) {
                     var chunkFileName = $"{loadedWorldName}_{x}_{y}";
 
-                    var gcnkFilePath = Path.Combine(assetsPath, $"{chunkFileName}.gcnk");
-
-                    var gcnkFile = AssetDatabase.LoadAssetAtPath<GcnkFile>(gcnkFilePath);
-
+                    var gcnkFile = FLTKEditorUtils.FindAsset<GcnkFile>(loadedWorldName, $"{chunkFileName}.gcnk", null);
                     if (gcnkFile == null) {
                         continue;
                     }
@@ -399,57 +396,11 @@ namespace ForgeLightToolkit.Editor {
                     }
 
                     if (!gzneFile.HideTerrain) {
-                        var chunkMeshFilter = chunkObject.AddComponent<MeshFilter>();
-                        chunkMeshFilter.sharedMesh = gcnkFile.Mesh;
+                        var path = AssetDatabase.GetAssetPath(gcnkFile);
+                        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
 
-                        var meshCollider = chunkObject.AddComponent<MeshCollider>();
-                        meshCollider.sharedMesh = gcnkFile.Mesh;
-
-                        var chunkMeshRenderer = chunkObject.AddComponent<MeshRenderer>();
-                        var chunkMaterials = new Material[gcnkFile.Mesh.subMeshCount];
-
-                        var gck2FilePath = Path.Combine(assetsPath, $"{chunkFileName}.gck2");
-                        var gck2File = AssetDatabase.LoadAssetAtPath<Gck2File>(gck2FilePath);
-
-                        foreach (var tile in gcnkFile.Tiles) {
-                            Material loadedChunkMaterial = AssetDatabase.LoadAssetAtPath<Material>(Path.Combine(terrainMaterialsSavePath, gcnkFile.name + "_" + tile.Index.ToString() + ".mat"));
-
-                            // If this material is used, it will be saved in the scene
-                            var chunkMaterial = new Material(Shader.Find($"FLTK/Built-In/RuntimeTerrain_{tile.EcoDataList.Count}")) {
-                                name = $"Tile {tile.Index}"
-                            };
-
-                            if (loadedChunkMaterial != null && !overrideTerrainMaterials && !fastMode) {
-                                chunkMaterial = loadedChunkMaterial;
-                                chunkMaterials[tile.Index] = chunkMaterial;
-                                continue;
-                            }
-                            if (gck2File != null) {
-                                chunkMaterial.mainTexture = gck2File.Texture;
-                            }
-
-                            if (gcnkFile.DetailMask != null) {
-                                chunkMaterial.SetTexture("_DetailMaskMap", gcnkFile.DetailMask);
-                            }
-
-                            for (var i = 0; i < tile.EcoDataList.Count; i++) {
-                                var ecoDataIndex = tile.EcoDataList[i];
-                                var ecoData = gzneFile.EcoData[ecoDataIndex];
-
-                                chunkMaterial.SetFloat($"_DetailRepeat{i}", ecoData.Scale);
-
-                                var ecoDataTextureFilePath = Path.Combine(assetsPath, Path.ChangeExtension(ecoData.Texture, "png"));
-
-                                var ecoDataTexture2d = AssetDatabase.LoadAssetAtPath<Texture2D>(ecoDataTextureFilePath);
-
-                                chunkMaterial.SetTexture($"_DetailColorMap{i}", ecoDataTexture2d);
-                            }
-                            if (!fastMode) {
-                                AssetDatabase.CreateAsset(chunkMaterial, Path.Combine(terrainMaterialsSavePath, gcnkFile.name + "_" + tile.Index.ToString() + ".mat"));
-                            }
-                            chunkMaterials[tile.Index] = chunkMaterial;
-                        }
-                        chunkMeshRenderer.materials = chunkMaterials;
+                        var runtimeObject = (GameObject) PrefabUtility.InstantiatePrefab(prefab);
+                        runtimeObject.transform.parent = chunkObject.transform;
                     }
 
                     foreach (var tile in gcnkFile.Tiles) {

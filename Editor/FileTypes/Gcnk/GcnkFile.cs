@@ -7,6 +7,9 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEditor.AssetImporters;
+using ForgeLightToolkit.Editor.FileTypes.Gck2;
+using ForgeLightToolkit.Editor.FileTypes.Gzne;
 
 namespace ForgeLightToolkit.Editor.FileTypes.Gcnk {
     public class GcnkFile : ScriptableObject {
@@ -44,13 +47,11 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gcnk {
             empty = false;
 
             var magic = new string(reader.ReadChars(4));
-
             if (magic != "GCNK") {
                 return false;
             }
 
             Version = reader.ReadInt32();
-
             if (Version is < 0 or > 6) {
                 return false;
             }
@@ -110,10 +111,8 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gcnk {
             var reader = new Reader(chunkStream);
 
             var tileCount = reader.ReadInt32();
-
             for (var i = 0; i < tileCount; i++) {
                 var tile = new Tile(Version);
-
                 tile.Deserialize(reader);
 
                 if (i == 0) {
@@ -124,17 +123,14 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gcnk {
             }
 
             var exportRenderBatchCount = reader.ReadInt32();
-
             for (var i = 0; i < exportRenderBatchCount; i++) {
                 var exportRenderBatch = new ExportRenderBatch();
-
                 exportRenderBatch.Deserialize(reader);
 
                 ExportRenderBatches.Add(exportRenderBatch);
             }
 
             var detailMaskCount = reader.ReadInt32();
-
             if (detailMaskCount > 0) {
                 if (Version < 4) {
                     throw new NotImplementedException();
@@ -188,26 +184,20 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gcnk {
             }
 
             var indexBufferCount = reader.ReadInt32();
-
             IndexBuffer = new ushort[indexBufferCount];
-
             for (int i = 0; i < IndexBuffer.Length; i++) {
                 IndexBuffer[i] = reader.ReadUInt16();
             }
 
             if (!reader.IsLittleEndian) {
                 var unknown = reader.ReadInt32();
-
                 reader.Skip(unknown);
             }
 
             var vertexBufferCount = reader.ReadInt32();
-
             VertexBuffer = new Vertex[vertexBufferCount];
-
             for (var i = 0; i < VertexBuffer.Length; i++) {
                 var vertexBuffer = new Vertex();
-
                 vertexBuffer.Deserialize(reader);
 
                 VertexBuffer[i] = vertexBuffer;
@@ -352,6 +342,82 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gcnk {
                 var indices = IndexBuffer.Skip(exportRenderBatch.IndexOffset).Take(exportRenderBatch.IndexCount).ToArray();
                 Mesh.SetIndices(indices, MeshTopology.Triangles, i, baseVertex: exportRenderBatch.VertexOffset);
             }
+
+            return true;
+        }
+
+        public bool CreateAssetObject(AssetImportContext ctx) {
+            // need this for the eco data later
+            var gzneAssetName = name[..name.IndexOf($"_{Coords.x}_{Coords.y}")] + ".gzne";
+            var gzne = FLTKEditorUtils.FindAsset<GzneFile>(name, gzneAssetName, ctx);
+            if (gzne == null) {
+                return false;
+            }
+
+            var go = new GameObject("ChunkMesh");
+
+            // if the gzne specifies no terrain, create an empty object
+            if (gzne.HideTerrain) {
+                ctx.AddObjectToAsset("prefab", go);
+                ctx.SetMainObject(go);
+
+                return true;
+            }
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = Mesh;
+
+            var mc = go.AddComponent<MeshCollider>();
+            mc.sharedMesh = Mesh;
+
+            var renderer = go.AddComponent<MeshRenderer>();
+            var materials = new Material[Mesh.subMeshCount];
+
+            foreach (var tile in Tiles) {
+                var materialName = IExternals.GetUnityShaderForMaterial($"RuntimeTerrain{tile.EcoDataList.Count}");
+
+                var shader = Shader.Find(materialName);
+                if (shader == null) {
+                    Debug.LogError($"Did not find shader for {materialName}");
+                    materials[tile.Index] = null;
+                    continue;
+                }
+
+                var material = new Material(shader) {
+                    name = $"{name}_Tile_{tile.Index}"
+                };
+                materials[tile.Index] = material;
+                ctx.AddObjectToAsset(material.name, material);
+
+                var gck2 = FLTKEditorUtils.FindAsset<Gck2File>(name, $"{name}.gck2", ctx);
+                if (gck2 != null) {
+                    material.mainTexture = gck2.Texture;
+                }
+
+                if (DetailMask != null) {
+                    material.SetTexture("_DetailMaskMap", DetailMask);
+                }
+
+                for (int i = 0; i < tile.EcoDataList.Count; i++) {
+                    var idx = tile.EcoDataList[i];
+                    var ecoData = gzne.EcoData[idx];
+
+                    material.SetFloat($"_DetailRepeat{i}", ecoData.Scale);
+
+                    var tex = FLTKEditorUtils.FindAsset<Texture2D>(name, Path.ChangeExtension(ecoData.Texture, "png"), ctx);
+                    if (tex != null) {
+                        // TODO: does null fail the chunk?
+
+                        material.SetTexture($"_DetailColorMap{i}", tex);
+                    }
+                }
+            }
+
+            renderer.sharedMaterials = materials;
+
+            // set the object on the context
+            ctx.AddObjectToAsset("prefab", go);
+            ctx.SetMainObject(go);
 
             return true;
         }

@@ -3,7 +3,7 @@ using UnityEditor.AssetImporters;
 using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.Importers {
-    [ScriptedImporter(1, "gcnk")]
+    [ScriptedImporter(1, "gcnk", FLTKEditorUtils.QUEUE_OFF_STAGE_1_POST_IMAGES)]
     public class GcnkImporter : ScriptedImporter {
         public override void OnImportAsset(AssetImportContext ctx) {
             if (string.IsNullOrEmpty(ctx.assetPath)) {
@@ -14,7 +14,6 @@ namespace ForgeLightToolkit.Editor.Importers {
             var gcnkFile = ScriptableObject.CreateInstance<GcnkFile>();
 
             ctx.AddObjectToAsset("Gcnk", gcnkFile);
-            ctx.SetMainObject(gcnkFile);
 
             if (!gcnkFile.Load(ctx.assetPath, out var empty)) {
                 if (!empty) {
@@ -29,6 +28,8 @@ namespace ForgeLightToolkit.Editor.Importers {
             if (gcnkFile.DetailMask != null) {
                 ctx.AddObjectToAsset("DetailMask", gcnkFile.DetailMask);
             }
+
+            gcnkFile.CreateAssetObject(ctx);
         }
     }
 }
