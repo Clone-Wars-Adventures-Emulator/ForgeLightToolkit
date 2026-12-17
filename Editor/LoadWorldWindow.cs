@@ -22,8 +22,6 @@ namespace ForgeLightToolkit.Editor {
 
         [SerializeField]
         private string worldName = "";
-        [NonSerialized]
-        private string adrName = "";
 
         private const string DefaultAssetsPath = "Assets/ExtractedPacks";
         [SerializeField]
@@ -267,46 +265,6 @@ namespace ForgeLightToolkit.Editor {
 
             GUILayout.Space(VerticalSpace);
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Space(HorizontalSpace);
-            adrName = EditorGUILayout.TextField(adrName);
-            GUILayout.Space(HorizontalSpace);
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(VerticalSpace);
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Space(HorizontalTabbedSpace);
-            if (GUILayout.Button("Load Adr(s)", GUILayout.ExpandWidth(false)) && buttonClickValid()) {
-                var adrFileAssetGuids = AssetDatabase.FindAssets($"glob:\"{assetsPath}/{adrName}.adr\"");
-
-                ensureDirectoriesExist();
-
-                objectsAlreadyProcessed.Clear();
-
-                // TODO: this may get deprecated
-                try {
-                    AssetDatabase.StartAssetEditing();
-                    foreach (var adrFileAssetGuid in adrFileAssetGuids) {
-                        var adrFileAssetPath = AssetDatabase.GUIDToAssetPath(adrFileAssetGuid);
-
-                        var adrFile = AssetDatabase.LoadAssetAtPath<AdrFile>(adrFileAssetPath);
-
-                        if (adrFile == null) {
-                            continue;
-                        }
-
-                        LoadAdrFile(adrFile.name + ".adr", null, new Vector4(0, 0, 0, 0), 1.0f, Quaternion.identity);
-                    }
-                } catch (Exception e) {
-                    Debug.LogError($"Caught Exception when trying to import adr file(s) {adrName}");
-                    Debug.LogException(e);
-                } finally {
-                    AssetDatabase.StopAssetEditing();
-                }
-
-            }
-            GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 
@@ -418,7 +376,7 @@ namespace ForgeLightToolkit.Editor {
                             var fileExtension = Path.GetExtension(runtimeObject.FileName);
 
                             if (fileExtension == ".adr") {
-                                LoadAdrFile(runtimeObject.FileName, chunkObject, runtimeObject.Position, runtimeObject.Scale, runtimeObject.Rotation, runtimeObject.SpawnContext);
+                                LoadAdrFile(loadedWorldName, runtimeObject.FileName, chunkObject, runtimeObject.Position, runtimeObject.Scale, runtimeObject.Rotation, runtimeObject.SpawnContext);
                             } else if (fileExtension == ".agr") {
                                 Debug.Log($"AGR_MARKER: {runtimeObject.FileName}");
                                 var agrFilePath = Path.Combine(assetsPath, runtimeObject.FileName);
@@ -431,7 +389,7 @@ namespace ForgeLightToolkit.Editor {
                                 }
 
                                 foreach (var actor in agrFile.ActorSet.Actors) {
-                                    LoadAdrFile(actor.Name, chunkObject, runtimeObject.Position, runtimeObject.Scale, runtimeObject.Rotation, runtimeObject.SpawnContext);
+                                    LoadAdrFile(loadedWorldName, actor.Name, chunkObject, runtimeObject.Position, runtimeObject.Scale, runtimeObject.Rotation, runtimeObject.SpawnContext);
                                 }
                             }
                         }
@@ -484,7 +442,7 @@ Ignored: [{string.Join("\n  ", areas.Where((_, i) => i != 0))}
 
         // TODO: this needs to be moved to the AdrImporter
         // ReSharper disable Unity.PerformanceAnalysis
-        private void LoadAdrFile(string adrFileName, GameObject parentObject, Vector4 position, float scale, Quaternion rotation, int runtimeId = 0) {
+        private void LoadAdrFile(string loadContext, string adrFileName, GameObject parentObject, Vector4 position, float scale, Quaternion rotation, int runtimeId = 0) {
             var existingPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Path.Combine(prefabSavePath, Path.ChangeExtension(adrFileName, "prefab")));
             if (existingPrefab != null && objectsAlreadyProcessed.Contains(adrFileName.Split(".")[0]) && !fastMode) {
                 GameObject loadedObject = PrefabUtility.InstantiatePrefab(existingPrefab, parentObject.transform) as GameObject;
@@ -503,10 +461,9 @@ Ignored: [{string.Join("\n  ", areas.Where((_, i) => i != 0))}
                 return;
             }
 
-            var adrFilePath = Path.Combine(assetsPath, adrFileName);
-            var adrPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(adrFilePath);
+            var adrPrefab = FLTKEditorUtils.FindAsset<GameObject>(loadContext, adrFileName, null);
             if (adrPrefab == null) {
-                Debug.LogError($"Failed to load Adr prefab object. {adrFilePath}");
+                Debug.LogError($"Failed to load Adr prefab object. {adrFileName}");
                 return;
             }
 
