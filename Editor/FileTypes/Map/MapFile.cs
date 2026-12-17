@@ -7,7 +7,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Map {
         [HideInInspector]
         public List<Node> Nodes = new();
 
-        public bool Load(string filePath) {
+        internal bool Load(string filePath) {
             name = Path.GetFileNameWithoutExtension(filePath);
 
             var reader = new Reader(File.OpenRead(filePath));

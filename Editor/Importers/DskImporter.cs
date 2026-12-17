@@ -17,12 +17,12 @@ namespace ForgeLightToolkit.Editor.Importers {
             ctx.AddObjectToAsset("Dsk", dskFile);
             ctx.SetMainObject(dskFile);
 
-            if (!dskFile.Load(ctx.assetPath)) {
+            if (!dskFile.Load(ctx)) {
                 ctx.LogImportError($"Failed to load dsk file. ({ctx.assetPath})");
                 return;
             }
 
-            var skeleton = dskFile.CreateSkeletonObjects();
+            var skeleton = dskFile.CreateSkeletonObjects(ctx);
             ctx.AddObjectToAsset(DskFile.SkeletonGoSubAssetName, skeleton);
 
             var masks = BoneMasks.Instance.CreateAnyMasks(dskFile.name, skeleton.gameObject);

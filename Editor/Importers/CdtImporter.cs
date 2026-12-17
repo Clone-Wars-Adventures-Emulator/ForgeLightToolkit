@@ -16,7 +16,7 @@ namespace ForgeLightToolkit.Editor.Importers {
             var cdtFile = ScriptableObject.CreateInstance<CdtFile>();
             cdtFile.invertMeshIndicies = invertMeshIndicies;
 
-            if (!cdtFile.Load(ctx.assetPath)) {
+            if (!cdtFile.Load(ctx)) {
                 ctx.LogImportError($"Failed to load cdt file. ({ctx.assetPath})");
                 return;
             }

@@ -33,7 +33,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gzne {
 
         public List<Mesh> wallMeshes = new();
 
-        public bool Load(string filePath) {
+        internal bool Load(string filePath) {
             name = Path.GetFileNameWithoutExtension(filePath);
 
             var reader = new Reader(File.OpenRead(filePath));
@@ -103,7 +103,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gzne {
                     }
 
                     // unfortunately, ForgeLight saved these walls a TriangleStrip meshes (see https://en.wikipedia.org/wiki/Triangle_strip)
-                    // and unity our beloved doesnt have a way to generate a mesh form this format out of the box, so we have to deconstruct that outselves
+                    // and unity our beloved doesnt have a way to generate a mesh form this format out of the box, so we have to deconstruct that ourselves.
                     // given the hypothetical triangle strip
                     // 0---2---4
                     // |  /|  /|
@@ -111,7 +111,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gzne {
                     // |/  |/  |
                     // 1---3---5
                     // the indexes in unity's format would be (0, 1, 2), (2, 1, 3), (2, 3, 4), (4, 3, 5).
-                    // This can be generalized to a strip with [3,n] verticies, where the faces are constructed by looping through the verticies starting at
+                    // This can be generalized to a strip with [3,n] vertices, where the faces are constructed by looping through the vertices starting at
                     // index 2 (the third vertex) and alternating between the faces (idx - 2, idx - 1, idx) and (idx - 1, idx - 2, idx)
                     var idxs = new List<int>();
                     for (int idx = 2; idx < invisibleWallVertices.Count; idx++) {
@@ -125,14 +125,14 @@ namespace ForgeLightToolkit.Editor.FileTypes.Gzne {
                             idxs.Add(idx);
                         }
                     }
-                    var reversedIndcies = new List<int>(idxs);
-                    reversedIndcies.Reverse();
+                    var reversedIndices = new List<int>(idxs);
+                    reversedIndices.Reverse();
 
                     var mesh = new Mesh {
                         name = $"{name}_InvisibleWall_{i}"
                     };
                     mesh.SetVertices(invisibleWallVertices);
-                    mesh.SetIndices(reversedIndcies, MeshTopology.Triangles, 0);
+                    mesh.SetIndices(reversedIndices, MeshTopology.Triangles, 0);
                     wallMeshes.Add(mesh);
                 }
             }

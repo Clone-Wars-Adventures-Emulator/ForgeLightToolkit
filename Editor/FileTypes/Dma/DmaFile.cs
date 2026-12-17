@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.AssetImporters;
 using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.FileTypes.Dma {
@@ -52,7 +53,8 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
 
         public List<Material> materials = new();
 
-        public bool Load(string filePath, byte[] buffer) {
+        // used for Embedded DMA in DME loading
+        internal bool Load(string filePath, byte[] buffer) {
             name = Path.GetFileNameWithoutExtension(filePath);
 
             var reader = new Reader(buffer);
@@ -60,7 +62,8 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
             return LoadInternal(reader);
         }
 
-        public bool Load(string filePath) {
+        // used for the regular asset pipeline
+        internal bool Load(string filePath) {
             name = Path.GetFileNameWithoutExtension(filePath);
 
             var reader = new Reader(File.OpenRead(filePath));
@@ -104,7 +107,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
             return true;
         }
 
-        public List<Material> CreateMaterialsFrom(string embededIn = "") {
+        public List<Material> CreateMaterialsFrom(AssetImportContext ctx, string embededIn = "") {
             materials.Clear();
 
             var textureHashes = new Dictionary<uint, string>();
@@ -123,11 +126,11 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
                 if (shader == null) {
                     if (materialName.StartsWith("FLTK/Built") && KnownMissingShaders.Contains(entry.Name)) {
 #if COMPLTAIN_ABOUT_MISSING_BUILT_INS
-                        Debug.LogError($"FLTK does not have a built in shader for the ForgeLight material {entry.Name}");
+                        ctx.LogImportError($"FLTK does not have a built in shader for the ForgeLight material {entry.Name}");
 #endif
                     } else {
                         // is a user defined shader or is a built in that we have not marked as known
-                        Debug.LogError($"Did not find shader for {materialName}");
+                        ctx.LogImportError($"Did not find shader for {materialName}");
                     }
 
                     // TODO: for now, dont worry about fall backs or trying to add one, just skip the material
@@ -143,7 +146,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
                     var parameterName = $"_{(EnumParameterName) parameterEntry.Hash}";
 
                     if (!material.HasProperty(parameterName)) {
-                        Debug.LogWarning($"{entry.Name}\t{parameterName}\t{parameterEntry.Class}\t{parameterEntry.Type}\t{parameterEntry.Int}\t{parameterEntry.Float}\t{parameterEntry.Vector4}\t{parameterEntry.Matrix4x4}\t{parameterEntry.Object}");
+                        ctx.LogImportWarning($"{entry.Name}\t{parameterName}\t{parameterEntry.Class}\t{parameterEntry.Type}\t{parameterEntry.Int}\t{parameterEntry.Float}\t{parameterEntry.Vector4}\t{parameterEntry.Matrix4x4}\t{parameterEntry.Object}");
                     }
 
                     if (parameterEntry.Class == D3DXPARAMETER_CLASS.D3DXPC_SCALAR) {
@@ -160,23 +163,19 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dma {
                         var textureHash = parameterEntry.Object;
 
                         if (!textureHashes.TryGetValue(textureHash, out var textureName)) {
-                            Debug.LogError($"Did not find texture data {textureHash} for parameter {(EnumParameterName) parameterEntry.Hash} in {entry.Name} {material.name}");
+                            ctx.LogImportError($"Did not find texture data {textureHash} for parameter {(EnumParameterName) parameterEntry.Hash} in {entry.Name} {material.name}");
                             continue;
                         }
                         textureName = Path.ChangeExtension(textureName, "png");
 
-                        var textures = AssetDatabase.FindAssets("t:texture")
-                            .Select(AssetDatabase.GUIDToAssetPath)
-                            .Where(p => Path.GetFileNameWithoutExtension(p).Equals(Path.GetFileNameWithoutExtension(textureName), System.StringComparison.InvariantCultureIgnoreCase))
-                            .Select(AssetDatabase.LoadAssetAtPath<Texture2D>)
-                            .ToList();
-
-                        if (textures.Count == 0) {
-                            Debug.LogError($"Did not any texture assets for {textureName}.");
+                        var texture = FLTKEditorUtils.FindAsset<Texture2D>(name, textureName, ctx);
+                        if (texture == null) {
+                            // Log handled by FindAsset
+                            // Debug.LogError($"Did not any texture assets for {textureName}.");
                             continue;
                         }
 
-                        material.SetTexture(parameterName, textures[0]);
+                        material.SetTexture(parameterName, texture);
                         material.SetTextureScale(parameterName, Vector2.right + Vector2.down);
 
                         material.name = $"{material.name}_{Path.GetFileNameWithoutExtension(textureName)}";

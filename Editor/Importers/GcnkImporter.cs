@@ -15,7 +15,7 @@ namespace ForgeLightToolkit.Editor.Importers {
 
             ctx.AddObjectToAsset("Gcnk", gcnkFile);
 
-            if (!gcnkFile.Load(ctx.assetPath, out var empty)) {
+            if (!gcnkFile.Load(ctx, out var empty)) {
                 if (!empty) {
                     // only log an import failure as a failure if the file wasnt empty
                     ctx.LogImportError($"Failed to load gcnk file. ({ctx.assetPath})");

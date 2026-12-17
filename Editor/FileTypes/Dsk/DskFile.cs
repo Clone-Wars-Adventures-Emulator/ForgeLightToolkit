@@ -2,6 +2,7 @@ using ForgeLightToolkit.Runtime;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using UnityEditor.AssetImporters;
 using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.FileTypes.Dsk {
@@ -11,23 +12,10 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dsk {
         public List<SkeletonNode> boneNodes = new();
         public List<Matrix4x4> boneLocalTransforms = new();
 
-        public bool Load(string filePath, byte[] buffer) {
-            name = Path.GetFileNameWithoutExtension(filePath);
+        internal bool Load(AssetImportContext ctx) {
+            name = Path.GetFileNameWithoutExtension(ctx.assetPath);
+            var reader = new Reader(File.OpenRead(ctx.assetPath));
 
-            var reader = new Reader(buffer);
-
-            return LoadInternal(reader);
-        }
-
-        public bool Load(string filePath) {
-            name = Path.GetFileNameWithoutExtension(filePath);
-
-            var reader = new Reader(File.OpenRead(filePath));
-
-            return LoadInternal(reader);
-        }
-
-        private bool LoadInternal(Reader reader) {
             var magic = new string(reader.ReadChars(4));
             if (magic != "DSKE") {
                 return false;
@@ -35,7 +23,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dsk {
 
             var version = reader.ReadUInt32();
             if (version > 2) {
-                Debug.LogError($"Unknown Skeleton version: {version}");
+                ctx.LogImportError($"Unknown Skeleton version: {version}");
                 return false;
             }
 
@@ -84,7 +72,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dsk {
             return true;
         }
 
-        public GameObject CreateSkeletonObjects() {
+        public GameObject CreateSkeletonObjects(AssetImportContext ctx) {
             Dictionary<int, MemTree> dict = new();
             for (int i = 0; i < boneNodes.Count; i++) {
                 dict.Add(i, new MemTree() { idx = i, node = boneNodes[i] });
@@ -93,12 +81,12 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dsk {
             for (int i = 0; i < boneNodes.Count; i++) {
                 var node = boneNodes[i];
                 if (!dict.TryGetValue(i, out var t)) {
-                    Debug.LogError($"Index {i} in {name} missing internal reference. There may be a bug.");
+                    ctx.LogImportError($"Index {i} in {name} missing internal reference. There may be a bug.");
                     continue;
                 }
                 if (node.parentIndex == -1) {
                     if (root != null) {
-                        Debug.LogError($"Possible duplicate root bones in {name}. saved: {root}, testing: {t}");
+                        ctx.LogImportError($"Possible duplicate root bones in {name}. saved: {root}, testing: {t}");
                     } else {
                         root = t;
                     }
@@ -107,7 +95,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dsk {
                         t.parent = p;
                         p.children.Add(t);
                     } else {
-                        Debug.LogError($"Index {i} in {name} references a non-existent parent");
+                        ctx.LogImportError($"Index {i} in {name} references a non-existent parent");
                     }
                 }
             }
@@ -119,7 +107,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dsk {
                 }
 
                 if (boneByName.ContainsKey(node.node.name)) {
-                    Debug.LogError($"{name} contains 2 or more bones named {node.node.name}");
+                    ctx.LogImportError($"{name} contains 2 or more bones named {node.node.name}");
                     return null;
                 }
                 boneByName.Add(node.node.name, go.transform);

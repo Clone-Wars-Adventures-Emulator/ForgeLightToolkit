@@ -1,9 +1,10 @@
 // Uncomment if you want to debug the vertex and index data for this collider
-//#define DEBUG_GCNK
+//#define DEBUG_CDT
 
 using System;
 using System.Collections.Generic;
 using System.IO;
+using UnityEditor.AssetImporters;
 using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.FileTypes.Cdt {
@@ -27,34 +28,22 @@ namespace ForgeLightToolkit.Editor.FileTypes.Cdt {
 
         public bool invertMeshIndicies = true;
 
-        #if !DEBUG_GCNK
+        #if !DEBUG_CDT
         [NonSerialized]
         #endif
         public List<Vector3> vertices = new();
-        #if !DEBUG_GCNK
+        #if !DEBUG_CDT
         [NonSerialized]
         #endif
         public List<int> indices = new();
         public EnumUnknownEnum unknownEnum;
         public Mesh colliderMesh;
 
-        public bool Load(string filePath, byte[] buffer) {
+        internal bool Load(AssetImportContext ctx) {
+            var filePath = ctx.assetPath;
             name = Path.GetFileNameWithoutExtension(filePath);
-
-            var reader = new Reader(buffer);
-
-            return LoadInternal(reader);
-        }
-
-        public bool Load(string filePath) {
-            name = Path.GetFileNameWithoutExtension(filePath);
-
             var reader = new Reader(File.OpenRead(filePath));
 
-            return LoadInternal(reader);
-        }
-
-        private bool LoadInternal(Reader reader) {
             var magic = new string(reader.ReadChars(4));
 
             if (magic != "CDTA") {
@@ -71,7 +60,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Cdt {
 
             var numEntries = reader.ReadUInt32();
             if (numEntries != 1) {
-                Debug.LogError($"Technically, the CDT file spec supports more than one entry ({name} has {numEntries}), but FLTK doesnt right now.");
+                ctx.LogImportError($"Technically, the CDT file spec supports more than one entry ({name} has {numEntries}), but FLTK doesnt right now.");
                 return false;
             }
 
@@ -94,9 +83,9 @@ namespace ForgeLightToolkit.Editor.FileTypes.Cdt {
             }
 
             // because unity and forgelight disagree on the z axis (only sometimes....), we need to reverse the indicies here to get the front face facing the right way
-            //var reversedIndicies = new List<int>(indices);
-            //if (invertMeshIndicies) {
-            //    reversedIndicies.Reverse();
+            //var reversedIndices = new List<int>(indices);
+            //if (invertMeshIndices) {
+            //    reversedIndices.Reverse();
             //}
 
             colliderMesh = new Mesh();

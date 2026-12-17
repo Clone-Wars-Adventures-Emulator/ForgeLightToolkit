@@ -6,7 +6,6 @@ using ForgeLightToolkit.Editor.FileTypes.Cdt;
 using ForgeLightToolkit.Editor.FileTypes.Dma;
 using ForgeLightToolkit.Editor.FileTypes.Dme;
 using ForgeLightToolkit.Editor.FileTypes.Dsk;
-using ForgeLightToolkit.Editor.FileTypes.Map;
 using ForgeLightToolkit.Runtime;
 using System;
 using System.Collections.Generic;
@@ -91,7 +90,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Adr {
         public List<CompositeAnimationEffects> compositeEffects = new();
         public List<LookControl> lookControls = new();
 
-        public bool Load(string filePath) {
+        internal bool Load(string filePath) {
             name = Path.GetFileNameWithoutExtension(filePath);
 
             var reader = new Reader(File.OpenRead(filePath));
@@ -189,19 +188,29 @@ namespace ForgeLightToolkit.Editor.FileTypes.Adr {
                 return false;
             }
 
-            DmaFile dma;
-            if (string.IsNullOrEmpty(materialFileName)) {
-                dma = dme.DmaFile;
-                if (dma == null) {
-                    ctx.LogImportError($"{name} has no material file name and the dme does not have an embedded dma. This is wrong.");
+            // always fall back to the embedded DMA, only use a new DMA if its specified and found
+            DmaFile dma = dme.DmaFile;
+
+            // in the event that there is no embedded dma AND (the adr has an empty external OR the external dma doesnt exist) complain
+            if (dma == null && (string.IsNullOrEmpty(materialFileName) || !FLTKEditorUtils.CheckAssetFileExists(materialFileName))) {
+                ctx.LogImportError($"{name}: DME's embedded DMA is null and the ADR's DMA specification is either empty or non-existent. This is bad.");
+            }
+
+            if (!(string.IsNullOrEmpty(materialFileName) || !FLTKEditorUtils.CheckAssetFileExists(materialFileName))) {
+                // try to load the specified external DMA
+                var dmaAsset = FLTKEditorUtils.FindAsset<DmaFile>(name, materialFileName, ctx);
+                if (dma == null && dmaAsset == null) {
+                    ctx.LogImportError($"{name} has no embedded DMA or external DMA. Is there a previous asset import failure?");
                     return false;
+                } else if (dmaAsset != null) {
+                    dma = dmaAsset;
                 }
-            } else {
-                dma = FLTKEditorUtils.FindAsset<DmaFile>(name, materialFileName, ctx);
-                if (dma == null) {
-                    // don't need to log error here, find asset does it
-                    return false;
-                }
+            }
+
+            // this is a sanity check, it should never be it
+            if (dma == null) {
+                ctx.LogImportError($"{name} hit the impossible DMA state, developer error?");
+                return false;
             }
 
             // not required

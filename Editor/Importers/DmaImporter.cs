@@ -21,7 +21,7 @@ namespace ForgeLightToolkit.Editor.Importers {
                 return;
             }
 
-            var materials = dmaFile.CreateMaterialsFrom();
+            var materials = dmaFile.CreateMaterialsFrom(ctx);
             foreach (var mat in materials) {
                 // on the off chance that one of the shaders was not found, we need to make sure we dont add a null asset to the CTX
                 if (mat == null) {

@@ -18,7 +18,7 @@ namespace ForgeLightToolkit.Editor.Importers {
             ctx.SetMainObject(dmeFile);
 
             // Logging the error here allows the DME file to still be searchable in the asset manager with t:dmeFile
-            if (!dmeFile.Load(ctx.assetPath)) {
+            if (!dmeFile.Load(ctx)) {
                 ctx.LogImportError($"Failed to load dme file. ({ctx.assetPath})");
                 return;
             }
@@ -29,7 +29,7 @@ namespace ForgeLightToolkit.Editor.Importers {
                 ctx.AddObjectToAsset(submesh.mesh.name, submesh.mesh);
             }
 
-            var materials = dmeFile.DmaFile.CreateMaterialsFrom(dmeFile.name);
+            var materials = dmeFile.DmaFile.CreateMaterialsFrom(ctx, dmeFile.name);
             foreach (var mat in materials) {
                 // on the off chance that one of the shaders was not found, we need to make sure we dont add a null asset to the CTX
                 if (mat == null) {

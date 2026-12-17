@@ -8,7 +8,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Agr {
     public class AgrFile : ScriptableObject {
         public ActorSet? ActorSet;
 
-        public bool Load(string filePath) {
+        internal bool Load(string filePath) {
             name = Path.GetFileNameWithoutExtension(filePath);
 
             using var fileStream = File.OpenRead(filePath);

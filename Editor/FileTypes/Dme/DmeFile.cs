@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Unity.Collections;
+using UnityEditor.AssetImporters;
 using UnityEngine;
 
 namespace ForgeLightToolkit.Editor.FileTypes.Dme {
@@ -24,7 +25,8 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
         public List<(Vector3 min, Vector3 max)> BoneBounds = new();
         public List<uint> BoneIdentifierHashes = new();
         
-        public bool Load(string filePath) {
+        internal bool Load(AssetImportContext ctx) {
+            var filePath = ctx.assetPath;
             name = Path.GetFileNameWithoutExtension(filePath);
 
             var reader = new Reader(File.OpenRead(filePath));
@@ -149,7 +151,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
                     var materialEntry = DmaFile.MaterialEntries[meshEntry.MaterialIndex];
 
                     for (int j = 0; j < meshEntry.SubMeshCount; j++) {
-                        var mesh = CreateMesh(meshEntry, materialEntry, Definitions[createdSubmeshes], createdSubmeshes);
+                        var mesh = CreateMesh(ctx, meshEntry, materialEntry, Definitions[createdSubmeshes], createdSubmeshes);
                         if (mesh != null) {
                             submeshes.Add(new SubMesh() { mesh = mesh, meshEntryIdx = i });
                             createdSubmeshes++;
@@ -161,26 +163,26 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
             return true;
         }
 
-        public Mesh CreateMesh(MeshEntry meshEntry, MaterialEntry materialEntry, SubMeshDefinition subMeshDef, int meshIndex) {
+        public Mesh CreateMesh(AssetImportContext ctx, MeshEntry meshEntry, MaterialEntry materialEntry, SubMeshDefinition subMeshDef, int meshIndex) {
             var mesh = new Mesh {
                 name = $"{name}_submesh_{meshIndex:d2}",
             };
 
             var materialDefinition = MaterialInfo.Instance?.MaterialDefinitions.SingleOrDefault(x => x.NameHash == materialEntry.Hash);
             if (materialDefinition is null) {
-                Debug.LogError("Failed to find material definition.");
+                ctx.LogImportError($"{name}@{meshIndex} Failed to find material definition {materialEntry.Hash}.");
                 return null;
             }
 
             var drawStyle = materialDefinition.DrawStyles.First();
             if (drawStyle is null) {
-                Debug.LogError("Material Definition doesn't contain a DrawStyle.");
+                ctx.LogImportError($"{name}@{meshIndex} Material Definition {materialDefinition.Name} doesn't contain a DrawStyle.");
                 return null;
             }
 
             var inputLayout = MaterialInfo.Instance?.InputLayouts.SingleOrDefault(x => x.NameHash == drawStyle.InputLayoutHash);
             if (inputLayout is null) {
-                Debug.LogError("Failed to find Input Layout.");
+                ctx.LogImportError($"{name}@{meshIndex} Failed to find Input Layout {drawStyle.InputLayout} by hash.");
                 return null;
             }
 
@@ -188,7 +190,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
             var vertices = new Vector3[subMeshDef.VertexCount];
             var positionEntry = inputLayout.Entries.SingleOrDefault(x => x.Usage == MaterialInfo.InputLayout.Entry.EntryUsage.Position);
             if (positionEntry is null) {
-                Debug.LogError("Model doesn't have a position entry.");
+                ctx.LogImportError($"{name}@{meshIndex} InputLayout {inputLayout.Name} doesn't specify a position entry.");
                 return null;
             }
 
@@ -204,7 +206,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
                     //vertices[i] = new Vector3(x, y, z);
                 }
             } else {
-                Debug.LogError($"Unimplemented Input Layout Type \"{positionEntry.Type}\" for Position.");
+                ctx.LogImportError($"{name}@{meshIndex} Unimplemented Input Layout Type \"{positionEntry.Type}\" for Position.");
                 return null;
             }
             mesh.SetVertices(vertices);
@@ -225,7 +227,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
                         //normals[i] = new Vector3(x, y, z);
                     }
                 } else {
-                    Debug.LogError($"Unimplemented Input Layout Type \"{normalEntry.Type}\" for Normal.");
+                    ctx.LogImportError($"{name}@{meshIndex} Unimplemented Input Layout Type \"{normalEntry.Type}\" for Normal.");
                     return null;
                 }
             }
@@ -245,7 +247,7 @@ namespace ForgeLightToolkit.Editor.FileTypes.Dme {
                         uvs[i] = new Vector2(x, y);
                     }
                 } else {
-                    Debug.LogError($"Unimplemented Input Layout Type \"{texCoordEntry.Type}\" for TexCoord, UsageIndex {texCoordEntry.UsageIndex}.");
+                    ctx.LogImportError($"{name}@{meshIndex} Unimplemented Input Layout Type \"{texCoordEntry.Type}\" for TexCoord, UsageIndex {texCoordEntry.UsageIndex}.");
                     return null;
                 }
 

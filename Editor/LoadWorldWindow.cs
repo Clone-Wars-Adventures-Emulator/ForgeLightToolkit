@@ -336,18 +336,19 @@ namespace ForgeLightToolkit.Editor {
                     };
 
                     if (fastMode && visualizeBvh) {
+                        var bvhData = FLTKEditorUtils.FindAsset<BvhCollisionData>(loadedWorldName, $"{chunkFileName}.gcnk", null);
                         // This should only be loaded when in editor and not saved as part of any scene or prefab
                         var collisionGizmo = chunkObject.AddComponent<CollisionGizmo>();
-                        float maxDepth = gcnkFile.Depth.Max();
-                        for (var i = 0; i < gcnkFile.Depth.Count; i++) {
+                        float maxDepth = bvhData.Depth.Max();
+                        for (var i = 0; i < bvhData.Depth.Count; i++) {
                             var alpha = 1.0f;
                             if (maxDepth > 0) {
-                                alpha = gcnkFile.Depth[i] / maxDepth;
+                                alpha = bvhData.Depth[i] / maxDepth;
                             }
                             var color = new Color(0f, 0f, 1f, alpha);
                             collisionGizmo.bvhData.Add(new CollisionGizmo.BvhData() {
-                                center = gcnkFile.BvhCenters[i],
-                                size = gcnkFile.BvhSizes[i],
+                                center = bvhData.BvhCenters[i],
+                                size = bvhData.BvhSizes[i],
                                 color = color,
                             });
                         }
