@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Unity.Profiling;
+using System.Runtime.CompilerServices;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
@@ -36,6 +36,11 @@ namespace ForgeLightToolkit.Editor {
             hash += hash << 15;
 
             return (uint) hash;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int LineNumber([CallerLineNumber] int lineNumber = 0) {
+            return lineNumber;
         }
 
         #region Asset Path Caching
